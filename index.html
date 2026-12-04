@@ -51,6 +51,11 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 
 <main id="p-log">
 <h2 tabindex="-1">سجل المكالمات</h2>
+<div class="card" id="instcard">
+<button type="button" id="install" class="main">ثبّت التطبيق</button>
+<p id="inmsg" role="status" aria-live="assertive"></p>
+</div>
+
 <div id="loglist"></div>
 <div class="note" role="note"><p>هنا تظهر فقط المكالمات التي اتصلت بها من خلال تليفوني. المكالمات الواردة والفائتة لا يمكن عرضها هنا، لأن المتصفح لا يسمح بقراءة سجل التليفون. لرؤيتها افتح تطبيق الهاتف العادي.</p></div>
 <button type="button" id="clearlog" class="warn">مسح السجل</button>
@@ -83,6 +88,8 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 
 <main id="p-set" hidden>
 <h2 tabindex="-1">إعدادات التطبيق</h2>
+<h2>التثبيت</h2>
+<button type="button" id="install2" class="main">ثبّت التطبيق</button>
 <h2>القفل</h2>
 <p id="lockstate"></p>
 <label for="newpin">رقم سري جديد، من 4 إلى 8 أرقام</label>
@@ -242,6 +249,22 @@ $('fpok').onclick=async()=>{const c=store.get('tf.cred',null);
   allowCredentials:[{type:'public-key',id:unb(c)}],userVerification:'required',timeout:60000}});openApp()}
  catch(e){$('lockmsg').textContent='لم تنجح البصمة. جرب مرة أخرى أو اكتب الرقم السري'}};
 
+
+// ---- install button (beforeinstallprompt)
+let dip=null;
+const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const manual='لم يعرض المتصفح زر التثبيت. افتح قائمة كروم، ثلاث نقاط أعلى الشاشة، واختر إضافة إلى الشاشة الرئيسية، ثم إضافة.';
+function inmsg(t){const m=$('inmsg');m.textContent='';setTimeout(()=>{m.textContent=t},50)}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;});
+window.addEventListener('appinstalled',()=>{dip=null;inmsg('التطبيق اتثبت');say('التطبيق اتثبت')});
+async function doInstall(){
+ if(standalone()){inmsg('التطبيق مثبت بالفعل');return}
+ if(!dip){inmsg(manual);return}
+ try{dip.prompt();const r=await dip.userChoice;dip=null;
+  inmsg(r.outcome==='accepted'?'التطبيق اتثبت':'تم إلغاء التثبيت. اضغط ثبّت التطبيق للمحاولة مرة أخرى')}
+ catch(e){inmsg(manual)}}
+$('install').onclick=doInstall;$('install2').onclick=doInstall;
+if(standalone()){$('instcard').hidden=true;$('install2').hidden=true}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 (function start(){
  const pin=store.get('tf.pin',null),cred=store.get('tf.cred',null);
