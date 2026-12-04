@@ -32,7 +32,7 @@ video{width:100%;max-height:38vh;background:#000;border-radius:12px;margin:8px 0
 <header><h1>تلفزيون</h1></header>
 <main>
 <p id="status" role="status" aria-live="assertive"></p>
-<button type="button" id="install" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
+<button type="button" id="install">ثبّت التطبيق على الشاشة الرئيسية</button>
 <video id="v" playsinline hidden></video>
 <h2 id="cattitle"></h2>
 <div id="cats"></div>
@@ -52,7 +52,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catc
 var installBtn=document.getElementById('install');
 var deferred=null;
 function sayInstall(t){var s=document.getElementById('status');s.textContent='';setTimeout(function(){s.textContent=t},50)}
-window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;installBtn.hidden=false;installBtn.textContent='ثبّت التطبيق على الشاشة الرئيسية'});
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;installBtn.textContent='ثبّت التطبيق على الشاشة الرئيسية'});
 installBtn.onclick=function(){
  if(window.matchMedia('(display-mode: standalone)').matches){sayInstall('التطبيق متثبت على الشاشة الرئيسية');return}
  if(deferred){deferred.prompt();deferred.userChoice.then(function(r){
