@@ -1,0 +1,88 @@
++ adb wait-for-device
+++ seq 1 40
++ for i in $(seq 1 40)
+++ curl -s -o /dev/null -w '%{http_code}' https://telefony-afefe.github.io/tv/tv.apk
++ c=200
++ echo try 1 200
+try 1 200
++ '[' 200 = 200 ']'
++ break
++ curl -sIL https://telefony-afefe.github.io/tv/tv.apk
++ head -20
+HTTP/2 200 
+server: GitHub.com
+content-type: application/vnd.android.package-archive
+last-modified: Fri, 04 Dec 2026 19:23:16 GMT
+access-control-allow-origin: *
+strict-transport-security: max-age=31556952
+etag: "6b131324-2c5d"
+expires: Fri, 04 Dec 2026 19:34:23 GMT
+cache-control: max-age=600
+x-proxy-cache: MISS
+x-github-request-id: 8B8A:33B599:22C520:25699B:6B131367
+x-github-edge-region: iad
+accept-ranges: bytes
+age: 0
+date: Fri, 04 Dec 2026 19:24:23 GMT
+via: 1.1 varnish
+x-served-by: cache-chi-kmdw8640034-CHI
+x-cache: MISS
+x-cache-hits: 0
+x-timer: S1796412264.544495,VS0,VE37
++ curl -sL -o dl.apk https://telefony-afefe.github.io/tv/tv.apk
++ ls -l dl.apk
+-rw-r--r-- 1 runner runner 11357 Dec  4 19:24 dl.apk
++ cmp dl.apk tv/tv.apk
++ echo DOWNLOAD_MATCHES_REPO
+DOWNLOAD_MATCHES_REPO
++ adb install -r dl.apk
+Performing Streamed Install
+Success
++ adb shell pm list packages
++ grep eg.afefe.tv
+package:eg.afefe.tv
++ adb shell am start -n eg.afefe.tv/.MainActivity
+Starting: Intent { cmp=eg.afefe.tv/.MainActivity }
++ sleep 30
++ adb shell uiautomator dump /sdcard/u1.xml
+UI hierchary dumped to: /sdcard/u1.xml
++ adb pull /sdcard/u1.xml u1.xml
+/sdcard/u1.xml: 1 file pulled, 0 skipped. 1.4 MB/s (2768 bytes in 0.002s)
++ adb exec-out screencap -p
++ python3 -
+TEXTS1 ['تلفزيون']
+NO_NOGOUM_NODE
++ '[' -f tap.txt ']'
++ adb logcat -d
++ grep -iE 'chromium|AndroidRuntime|FATAL|eg.afefe.tv'
++ tail -30
+12-04 19:24:30.610  1594  1594 I AiAiEcho: AppFetcherImpl onPackageChanged eg.afefe.tv.
+12-04 19:24:30.611  1594  2995 I AiAiEcho: AppIndexer Package:[eg.afefe.tv] UserProfile:[0] Enabled:[true].
+12-04 19:24:30.611  1594  2995 I AiAiEcho: AppFetcherImplV2 updateApps package:[eg.afefe.tv], userId:[0], reason:[package is updated.].
+12-04 19:24:31.820   835   835 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: eg.afefe.tv, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-04 19:24:33.329   522  1695 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{b4a2dd2 com.google.android.settings.intelligence/10118} BLOCKED
+12-04 19:24:35.638  1387  3297 I FontLog : Package eg.afefe.tv has no metadata [CONTEXT service_id=132 ]
+12-04 19:24:35.704  1444  2845 I BlockstoreStorage: Clearing Blockstore Data for package eg.afefe.tv [CONTEXT service_id=258 ]
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{3725dfb com.google.android.youtube/10138} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{b76ae18 com.google.android.googlequicksearchbox/10131} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{923a071 com.google.android.apps.messaging/10129} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{773ee56 com.google.android.gm/10140} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{b7eded7 com.google.android.devicelockcontroller/10188} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{be34675 com.google.android.apps.maps/10155} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{e3493c4 com.google.android.rkpdapp/10174} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{f00d2ad com.google.android.contacts/10154} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{25899e2 com.google.android.settings.intelligence/10118} BLOCKED
+12-04 19:24:38.608   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{efecde7 com.google.android.projection.gearhead/10123} BLOCKED
+12-04 19:24:46.706   522  1697 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{af9ecb9 com.google.android.settings.intelligence/10118} BLOCKED
+12-04 19:24:48.680   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{f8570b6 com.google.android.googlequicksearchbox/10131} BLOCKED
+12-04 19:24:48.681   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{6eca1b7 com.google.android.apps.messaging/10129} BLOCKED
+12-04 19:24:48.681   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{690cd24 com.google.android.as/10125} BLOCKED
+12-04 19:24:48.681   522   574 I AppsFilter: interaction: PackageSetting{f4a622e eg.afefe.tv/10192} -> PackageSetting{800808d com.google.android.contacts/10154} BLOCKED
+12-04 19:24:55.685  4302  5141 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@42cc88b
+12-04 19:24:55.723  5160  5160 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 19:24:55.741  5160  5160 I AndroidRuntime: Using default boot image
+12-04 19:24:55.741  5160  5160 I AndroidRuntime: Leaving lock profiling enabled
+12-04 19:24:55.923  5160  5160 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 19:24:56.020  5160  5160 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 19:24:57.189  5160  5160 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@924b; boundsInParent: Rect(0, 0 - 0, 56); boundsInScreen: Rect(320, 24 - 320, 80); boundsInWindow: Rect(320, 24 - 320, 80); packageName: eg.afefe.tv; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-04 19:24:57.201  5160  5160 D AndroidRuntime: Shutting down VM
