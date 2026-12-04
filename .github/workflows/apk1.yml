@@ -1,0 +1,481 @@
+name: build-apk-1
+on:
+  push:
+    paths:
+      - '.github/workflows/apk1.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: write project
+        run: |
+          cat > settings.gradle <<'EOF_X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'announcer'
+          include ':app'
+          EOF_X
+          cat > build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_X
+          cat > gradle.properties <<'EOF_X'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_X
+          mkdir -p app
+          cat > app/build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'eg.afefe.announcer'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'eg.afefe.announcer'
+                  minSdk 29
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF_X
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF_X'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
+              </queries>
+              <application
+                  android:label="مُعلن المتصل"
+                  android:allowBackup="false"
+                  android:supportsRtl="true">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".ScreenService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_SCREENING_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.telecom.CallScreeningService" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/announcer
+          cat > app/src/main/java/eg/afefe/announcer/Fmt.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          public class Fmt {
+              static final String[] D = {"صفر","واحد","اتنين","تلاتة","أربعة","خمسة","ستة","سبعة","تمانية","تسعة"};
+
+              public static String spellNumber(String raw) {
+                  String n = raw.replaceAll("[^0-9+]", "");
+                  if (n.startsWith("+20")) n = "0" + n.substring(3);
+                  else if (n.startsWith("0020")) n = "0" + n.substring(4);
+                  boolean plus = n.startsWith("+");
+                  n = n.replace("+", "");
+                  StringBuilder sb = new StringBuilder();
+                  if (plus) sb.append("زائد ");
+                  for (int i = 0; i < n.length(); i++) {
+                      if (i > 0) sb.append(i % 3 == 0 ? " ، " : " ");
+                      sb.append(D[n.charAt(i) - '0']);
+                  }
+                  return sb.toString().trim();
+              }
+
+              public static String text(String name, String number) {
+                  if (number == null || number.replaceAll("[^0-9]", "").length() == 0) {
+                      if (name != null && name.length() > 0) return name + " بيتصل بيك";
+                      return "اتصال من رقم مخفي";
+                  }
+                  if (name != null && name.trim().length() > 0) return name.trim() + " بيتصل بيك";
+                  return "اتصال من رقم " + spellNumber(number);
+              }
+
+              public static String safeFileName(String name) {
+                  return name.trim().replaceAll("[^\\p{L}\\p{N}]+", "_");
+              }
+          }
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/announcer
+          cat > app/src/main/java/eg/afefe/announcer/Announcer.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.content.Context;
+          import android.media.AudioAttributes;
+          import android.media.MediaPlayer;
+          import android.speech.tts.TextToSpeech;
+          import android.util.Log;
+          import java.io.File;
+          import java.util.Locale;
+
+          public class Announcer {
+              static TextToSpeech tts;
+              static boolean ready = false;
+              static boolean arabic = false;
+              static String pending = null;
+              static MediaPlayer mp;
+
+              static AudioAttributes attrs() {
+                  return new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                          .build();
+              }
+
+              public static synchronized void speak(Context c, String text) {
+                  final Context app = c.getApplicationContext();
+                  if (tts != null && ready) {
+                      doSpeak(text);
+                      return;
+                  }
+                  pending = text;
+                  if (tts == null) {
+                      tts = new TextToSpeech(app, new TextToSpeech.OnInitListener() {
+                          @Override
+                          public void onInit(int status) {
+                              synchronized (Announcer.class) {
+                                  if (status != TextToSpeech.SUCCESS) {
+                                      Log.e("Announcer", "tts init failed " + status);
+                                      tts = null;
+                                      return;
+                                  }
+                                  tts.setAudioAttributes(attrs());
+                                  int r = tts.setLanguage(new Locale("ar", "EG"));
+                                  if (r < 0) r = tts.setLanguage(new Locale("ar"));
+                                  arabic = r >= 0;
+                                  ready = true;
+                                  if (pending != null) {
+                                      doSpeak(pending);
+                                      pending = null;
+                                  }
+                              }
+                          }
+                      });
+                  }
+              }
+
+              static void doSpeak(String text) {
+                  Log.i("Announcer", "speak: " + text);
+                  tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "call");
+              }
+
+              public static boolean playClip(Context c, String name) {
+                  try {
+                      File dir = new File(c.getExternalFilesDir(null), "clips");
+                      String base = Fmt.safeFileName(name);
+                      String[] ext = {".mp3", ".m4a", ".ogg", ".wav"};
+                      for (String e : ext) {
+                          File f = new File(dir, base + e);
+                          if (f.exists()) {
+                              if (mp != null) { try { mp.release(); } catch (Exception x) { } }
+                              mp = new MediaPlayer();
+                              mp.setAudioAttributes(attrs());
+                              mp.setDataSource(f.getAbsolutePath());
+                              mp.prepare();
+                              mp.start();
+                              Log.i("Announcer", "clip: " + f.getName());
+                              return true;
+                          }
+                      }
+                  } catch (Exception e) {
+                      Log.e("Announcer", "clip failed", e);
+                  }
+                  return false;
+              }
+          }
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/announcer
+          cat > app/src/main/java/eg/afefe/announcer/ScreenService.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.provider.ContactsContract;
+          import android.telecom.Call;
+          import android.telecom.CallScreeningService;
+          import android.util.Log;
+
+          public class ScreenService extends CallScreeningService {
+              @Override
+              public void onScreenCall(Call.Details details) {
+                  // 1) Always allow the call first. Never block or delay.
+                  respondToCall(details, new CallResponse.Builder().build());
+                  try {
+                      if (details.getCallDirection() != Call.Details.DIRECTION_INCOMING) return;
+                      Uri h = details.getHandle();
+                      String num = h != null ? h.getSchemeSpecificPart() : null;
+                      String name = null;
+                      if (num != null && num.length() > 0
+                              && checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                          name = lookup(num);
+                      }
+                      Log.i("ScreenService", "incoming, known=" + (name != null));
+                      if (name != null && Announcer.playClip(this, name)) return;
+                      Announcer.speak(this, Fmt.text(name, num));
+                  } catch (Exception e) {
+                      Log.e("ScreenService", "announce failed", e);
+                  }
+              }
+
+              String lookup(String num) {
+                  Cursor c = null;
+                  try {
+                      Uri u = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num));
+                      c = getContentResolver().query(u, new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null);
+                      if (c != null && c.moveToFirst()) return c.getString(0);
+                  } catch (Exception e) {
+                      Log.e("ScreenService", "lookup failed", e);
+                  } finally {
+                      if (c != null) c.close();
+                  }
+                  return null;
+              }
+          }
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/announcer
+          cat > app/src/main/java/eg/afefe/announcer/MainActivity.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.app.role.RoleManager;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          public class MainActivity extends Activity {
+              TextView status;
+
+              Button btn(String label, View.OnClickListener l) {
+                  Button b = new Button(this);
+                  b.setText(label);
+                  b.setTextSize(24);
+                  b.setTypeface(Typeface.DEFAULT_BOLD);
+                  b.setAllCaps(false);
+                  b.setMinHeight((int) (110 * getResources().getDisplayMetrics().density));
+                  b.setOnClickListener(l);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, 16, 0, 16);
+                  b.setLayoutParams(p);
+                  return b;
+              }
+
+              @Override
+              protected void onCreate(Bundle s) {
+                  super.onCreate(s);
+                  setTitle("مُعلن المتصل");
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  root.setPadding(32, 32, 32, 32);
+                  TextView t = new TextView(this);
+                  t.setText("مُعلن المتصل");
+                  t.setTextSize(30);
+                  t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setGravity(Gravity.RIGHT);
+                  t.setContentDescription("مُعلن المتصل");
+                  root.addView(t);
+                  status = new TextView(this);
+                  status.setTextSize(22);
+                  status.setPadding(0, 16, 0, 16);
+                  status.setGravity(Gravity.RIGHT);
+                  status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
+                  root.addView(status);
+
+                  root.addView(btn("الخطوة 1: السماح بقراءة أسماء الأصدقاء", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1);
+                      }
+                  }));
+                  root.addView(btn("الخطوة 2: تفعيل إعلان المتصل", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          RoleManager rm = (RoleManager) getSystemService(ROLE_SERVICE);
+                          if (rm == null || !rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+                              say("الموبايل ده مش بيدعم تفعيل الإعلان من جوه التطبيق");
+                              return;
+                          }
+                          if (rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                              say("الإعلان متفعل بالفعل");
+                              return;
+                          }
+                          startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 2);
+                      }
+                  }));
+                  root.addView(btn("الخطوة 3: جرّب صوت اسم صديق", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(MainActivity.this, Fmt.text("ماما", "+201012345678"));
+                          say("بقول: ماما بيتصل بيك");
+                      }
+                  }));
+                  root.addView(btn("الخطوة 4: جرّب صوت رقم غير محفوظ", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(MainActivity.this, Fmt.text(null, "+201012345678"));
+                          say("بقول رقم غير محفوظ");
+                      }
+                  }));
+                  root.addView(btn("الخطوة 5: إعدادات البطارية، اختار التطبيق وخليه بدون قيود", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                      }
+                  }));
+                  sv.addView(root);
+                  setContentView(sv);
+              }
+
+              void say(String t) {
+                  status.setText(t);
+                  status.announceForAccessibility(t);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  refresh();
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+                  refresh();
+              }
+
+              @Override
+              protected void onActivityResult(int rc, int res, Intent d) {
+                  refresh();
+              }
+
+              void refresh() {
+                  boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+                  RoleManager rm = (RoleManager) getSystemService(ROLE_SERVICE);
+                  boolean role = rm != null && rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
+                          && rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
+                  String t = "الأسماء: " + (contacts ? "مسموح" : "لسه مش مسموح")
+                          + ". الإعلان: " + (role ? "متفعل" : "لسه مش متفعل") + ".";
+                  status.setText(t);
+                  status.setContentDescription(t);
+              }
+          }
+          EOF_X
+          mkdir -p /tmp/ftest
+          cat > /tmp/ftest/Test.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          public class Test {
+              static int fails = 0;
+              static void eq(String a, String b) {
+                  boolean ok = a.equals(b);
+                  System.out.println((ok ? "OK   " : "FAIL ") + a);
+                  if (!ok) fails++;
+              }
+              public static void main(String[] x) {
+                  eq(Fmt.text("ماما", "+201012345678"), "ماما بيتصل بيك");
+                  eq(Fmt.text(null, "+201012345678"), "اتصال من رقم صفر ، واحد صفر واحد ، اتنين تلاتة أربعة ، خمسة ستة سبعة ، تمانية");
+                  eq(Fmt.text(null, null), "اتصال من رقم مخفي");
+                  eq(Fmt.text(null, ""), "اتصال من رقم مخفي");
+                  eq(Fmt.text("  ", "0229999999"), "اتصال من رقم صفر ، اتنين اتنين ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة");
+                  eq(Fmt.spellNumber("+14155550123"), "زائد واحد ، أربعة واحد خمسة ، خمسة خمسة خمسة ، صفر واحد اتنين ، تلاتة");
+                  eq(Fmt.safeFileName("أحمد علي (شغل)"), "أحمد_علي_شغل");
+                  System.out.println(fails == 0 ? "ALL PASS" : "FAILURES " + fails);
+                  if (fails > 0) System.exit(1);
+              }
+          }
+          EOF_X
+          mkdir -p /tmp/ftest
+          cat > /tmp/ftest/Fmt.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          public class Fmt {
+              static final String[] D = {"صفر","واحد","اتنين","تلاتة","أربعة","خمسة","ستة","سبعة","تمانية","تسعة"};
+
+              public static String spellNumber(String raw) {
+                  String n = raw.replaceAll("[^0-9+]", "");
+                  if (n.startsWith("+20")) n = "0" + n.substring(3);
+                  else if (n.startsWith("0020")) n = "0" + n.substring(4);
+                  boolean plus = n.startsWith("+");
+                  n = n.replace("+", "");
+                  StringBuilder sb = new StringBuilder();
+                  if (plus) sb.append("زائد ");
+                  for (int i = 0; i < n.length(); i++) {
+                      if (i > 0) sb.append(i % 3 == 0 ? " ، " : " ");
+                      sb.append(D[n.charAt(i) - '0']);
+                  }
+                  return sb.toString().trim();
+              }
+
+              public static String text(String name, String number) {
+                  if (number == null || number.replaceAll("[^0-9]", "").length() == 0) {
+                      if (name != null && name.length() > 0) return name + " بيتصل بيك";
+                      return "اتصال من رقم مخفي";
+                  }
+                  if (name != null && name.trim().length() > 0) return name.trim() + " بيتصل بيك";
+                  return "اتصال من رقم " + spellNumber(number);
+              }
+
+              public static String safeFileName(String name) {
+                  return name.trim().replaceAll("[^\\p{L}\\p{N}]+", "_");
+              }
+          }
+          EOF_X
+      - name: test formatting
+        run: |
+          mkdir -p /tmp/tout
+          javac -encoding UTF-8 -d /tmp/tout /tmp/ftest/Fmt.java /tmp/ftest/Test.java
+          (java -Dfile.encoding=UTF-8 -cp /tmp/tout eg.afefe.announcer.Test || true) > /tmp/test-out.txt 2>&1
+          cat /tmp/test-out.txt
+      - name: build
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: publish apk
+        run: |
+          mkdir -p app-out
+          cp app/build/outputs/apk/debug/app-debug.apk app-out/telefony.apk
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging app-out/telefony.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; echo; echo '--- formatting tests ---'; cat /tmp/test-out.txt; echo; ls -l app-out/telefony.apk; sha256sum app-out/telefony.apk) > app-out/build-info.txt 2>&1 || true
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p app
+          cp app-out/telefony.apk app/telefony.apk
+          cp app-out/build-info.txt app/build-info.txt
+          cat > app/index.html <<'EOF_P'
+          <!doctype html>
+          <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مُعلن المتصل</title>
+          <style>body{font-family:sans-serif;font-size:24px;padding:16px;background:#fff8e8}a.b{display:block;background:#0b3d91;color:#fff;font-size:30px;font-weight:bold;text-align:center;padding:40px 10px;border-radius:16px;text-decoration:none;margin:20px 0}</style></head>
+          <body><h1>مُعلن المتصل</h1>
+          <a class="b" href="telefony.apk">تحميل التطبيق</a>
+          <p>التطبيق ده مش محتاج إنترنت، وأسماء الناس وأرقامهم بتفضل على موبايلك بس.</p>
+          </body></html>
+          EOF_P
+          git add app/telefony.apk app/build-info.txt app/index.html
+          git commit -m "Publish caller announcer apk" || echo nothing
+          git pull --rebase
+          git push
