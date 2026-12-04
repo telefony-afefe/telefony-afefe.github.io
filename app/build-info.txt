@@ -4,13 +4,13 @@ uses-permission: name='android.permission.READ_CONTACTS'
 
 --- formatting tests ---
 OK   ماما بيتصل بيك
-FAIL اتصال من رقم صفر واحد صفر ، واحد اتنين تلاتة ، أربعة خمسة ستة ، سبعة تمانية
+OK   اتصال من رقم صفر واحد صفر ، واحد اتنين تلاتة ، أربعة خمسة ستة ، سبعة تمانية
 OK   اتصال من رقم مخفي
 OK   اتصال من رقم مخفي
-FAIL اتصال من رقم صفر اتنين اتنين ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة
-FAIL زائد واحد أربعة واحد ، خمسة خمسة خمسة ، خمسة صفر واحد ، اتنين تلاتة
-FAIL أحمد_علي_شغل_
-FAILURES 4
+OK   اتصال من رقم صفر اتنين اتنين ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة
+OK   زائد واحد أربعة واحد ، خمسة خمسة خمسة ، خمسة صفر واحد ، اتنين تلاتة
+OK   أحمد_علي_شغل
+ALL PASS
 
--rw-r--r-- 1 runner runner 19961 Dec  4 17:19 app-out/telefony.apk
-bbc42de0469b72d826cf93f6269bc9213a2ff9ecc394a53d40b5c37950894bcf  app-out/telefony.apk
+-rw-r--r-- 1 runner runner 20057 Dec  4 17:22 app-out/telefony.apk
+ca3c46c35be6fe9a231125fa7674e5acfd40eaa2f05543f87d67e03509400c88  app-out/telefony.apk
