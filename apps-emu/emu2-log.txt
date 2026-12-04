@@ -1,0 +1,195 @@
++ adb wait-for-device
+++ seq 1 50
++ for i in $(seq 1 50)
+++ curl -s https://telefony-afefe.github.io/tv/
+++ grep -c 'id="dl"'
++ a=1
+++ curl -s https://telefony-afefe.github.io/radio/
+++ grep -c 'id="dl"'
++ b=1
+++ curl -s -o /dev/null -w '%{http_code}' https://telefony-afefe.github.io/radio/radio.apk
++ c=200
++ echo try 1 tvpage=1 radiopage=1 apk=200
+try 1 tvpage=1 radiopage=1 apk=200
++ '[' 1 = 1 ']'
++ '[' 1 = 1 ']'
++ '[' 200 = 200 ']'
++ break
++ curl -sL -o tv_dl.apk https://telefony-afefe.github.io/tv/tv.apk
++ curl -sL -o radio_dl.apk https://telefony-afefe.github.io/radio/radio.apk
++ ls -l tv_dl.apk radio_dl.apk
+-rw-r--r-- 1 runner runner 11965 Dec  4 19:45 radio_dl.apk
+-rw-r--r-- 1 runner runner 11357 Dec  4 19:45 tv_dl.apk
++ cmp tv_dl.apk tv/tv.apk
++ echo TV_DOWNLOAD_MATCHES_REPO
+TV_DOWNLOAD_MATCHES_REPO
++ cmp radio_dl.apk radio/radio.apk
++ echo RADIO_DOWNLOAD_MATCHES_REPO
+RADIO_DOWNLOAD_MATCHES_REPO
++ adb install -r tv_dl.apk
+Performing Streamed Install
+Success
++ adb install -r radio_dl.apk
+Performing Streamed Install
+Success
++ adb shell pm list packages
++ grep eg.afefe
+package:eg.afefe.radio
+package:eg.afefe.tv
++ adb shell wm size
+Physical size: 320x640
+++ adb shell wm size
+++ grep -o '[0-9]*x[0-9]*'
+++ tail -1
++ SZ=320x640
++ W=320
++ H=640
++ for APP in tv radio
++ adb shell am force-stop eg.afefe.tv
++ adb shell am force-stop eg.afefe.radio
++ adb shell am start -n eg.afefe.tv/.MainActivity
+Starting: Intent { cmp=eg.afefe.tv/.MainActivity }
++ sleep 25
++ adb exec-out screencap -p
++ for Y in 30 40 50
++ adb shell input tap 160 192
++ sleep 12
++ adb exec-out screencap -p
++ echo '== tv tap 30'
+== tv tap 30
++ adb shell dumpsys audio
++ grep -iE 'AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA'
++ head -5
+(not logged)  AudioPlaybackConfiguration piid:79 deviceId:0 type:android.media.SoundPool u/pid:1000/521 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:10168/826 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2828 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:89 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+	AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null forVolume: true stream: STREAM_MUSIC(3)
++ grep -iE 'state=PlaybackState|active='
++ adb shell dumpsys media_session
++ head -4
+    active=false
+      active=false
+      state=PlaybackState {state=ERROR(7), position=0, buffered position=0, speed=0.0, updated=27856, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      active=false
++ for Y in 30 40 50
++ adb shell input tap 160 256
++ sleep 12
++ adb exec-out screencap -p
++ echo '== tv tap 40'
+== tv tap 40
++ adb shell dumpsys audio
++ grep -iE 'AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA'
++ head -5
+(not logged)  AudioPlaybackConfiguration piid:79 deviceId:0 type:android.media.SoundPool u/pid:1000/521 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:10168/826 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2828 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:89 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+	AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null forVolume: true stream: STREAM_MUSIC(3)
++ adb shell dumpsys media_session
++ grep -iE 'state=PlaybackState|active='
++ head -4
+    active=false
+      active=false
+      state=PlaybackState {state=ERROR(7), position=0, buffered position=0, speed=0.0, updated=27856, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      active=false
++ for Y in 30 40 50
++ adb shell input tap 160 320
++ sleep 12
++ adb exec-out screencap -p
++ echo '== tv tap 50'
+== tv tap 50
++ adb shell dumpsys audio
++ grep -iE 'AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA'
++ head -5
+(not logged)  AudioPlaybackConfiguration piid:79 deviceId:0 type:android.media.SoundPool u/pid:1000/521 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:10168/826 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2828 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:89 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+	AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null forVolume: true stream: STREAM_MUSIC(3)
++ adb shell dumpsys media_session
++ head -4
++ grep -iE 'state=PlaybackState|active='
+    active=false
+      active=false
+      state=PlaybackState {state=ERROR(7), position=0, buffered position=0, speed=0.0, updated=27856, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      active=false
++ adb logcat -d
++ grep -iE 'chromium.*(ERR|error|net::)|AndroidRuntime|FATAL'
++ tail -10
+12-04 19:45:20.399   950   950 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-04 19:45:34.941  3336  3537 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-04 19:45:34.945  3336  3537 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/eg.afefe.tv/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-04 19:45:34.945  3336  3537 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
++ adb logcat -c
++ for APP in tv radio
++ adb shell am force-stop eg.afefe.tv
++ adb shell am force-stop eg.afefe.radio
++ adb shell am start -n eg.afefe.radio/.MainActivity
+Starting: Intent { cmp=eg.afefe.radio/.MainActivity }
++ sleep 25
++ adb exec-out screencap -p
++ for Y in 30 40 50
++ adb shell input tap 160 192
++ sleep 12
++ adb exec-out screencap -p
++ echo '== radio tap 30'
+== radio tap 30
++ adb shell dumpsys audio
++ grep -iE 'AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA'
++ head -5
+(not logged)  AudioPlaybackConfiguration piid:79 deviceId:0 type:android.media.SoundPool u/pid:1000/521 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:10168/826 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2828 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:89 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+	AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null forVolume: true stream: STREAM_MUSIC(3)
++ adb shell dumpsys media_session
++ grep -iE 'state=PlaybackState|active='
++ head -4
+    active=false
+      active=false
+      state=PlaybackState {state=ERROR(7), position=0, buffered position=0, speed=0.0, updated=27856, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      active=false
++ for Y in 30 40 50
++ adb shell input tap 160 256
++ sleep 12
++ adb exec-out screencap -p
++ echo '== radio tap 40'
+== radio tap 40
++ adb shell dumpsys audio
++ grep -iE 'AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA'
++ head -5
+(not logged)  AudioPlaybackConfiguration piid:79 deviceId:0 type:android.media.SoundPool u/pid:1000/521 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:10168/826 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2828 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:89 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+	AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null forVolume: true stream: STREAM_MUSIC(3)
++ adb shell dumpsys media_session
++ grep -iE 'state=PlaybackState|active='
++ head -4
+    active=false
+      active=false
+      state=PlaybackState {state=ERROR(7), position=0, buffered position=0, speed=0.0, updated=27856, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      active=false
++ for Y in 30 40 50
++ adb shell input tap 160 320
++ sleep 12
++ adb exec-out screencap -p
++ echo '== radio tap 50'
+== radio tap 50
++ adb shell dumpsys audio
++ head -5
++ grep -iE 'AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA'
+(not logged)  AudioPlaybackConfiguration piid:79 deviceId:0 type:android.media.SoundPool u/pid:1000/521 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:10168/826 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2828 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:89 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+	AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null forVolume: true stream: STREAM_MUSIC(3)
++ adb shell dumpsys media_session
++ head -4
++ grep -iE 'state=PlaybackState|active='
+    active=false
+      active=false
+      state=PlaybackState {state=ERROR(7), position=0, buffered position=0, speed=0.0, updated=27856, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      active=false
++ adb logcat -d
++ grep -iE 'chromium.*(ERR|error|net::)|AndroidRuntime|FATAL'
++ tail -10
+12-04 19:46:37.227  6307  6348 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-04 19:46:37.232  6307  6347 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/eg.afefe.radio/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-04 19:46:37.232  6307  6347 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
++ adb logcat -c
