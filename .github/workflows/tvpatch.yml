@@ -1,0 +1,94 @@
+name: patch-tv-failover
+on:
+  push:
+    paths:
+      - '.github/workflows/tvpatch.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: patch
+        run: |
+          cat > patch_tv.py <<'EOF_P'
+          import re,sys
+          p='tv/index.html'
+          s=open(p,encoding='utf-8').read()
+          if 'tvBad2' in s:
+              print('already'); sys.exit(0)
+          # 1 backups
+          MB='"u": "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr/956eac069c78a35d47245db6cdbb1575/index.m3u8"'
+          assert MB in s
+          s=s.replace(MB, MB+', "b": ["https://r.eu.cdn-redge.media/livehls/oeu/mt/live/mbc_masr/live.livx/playlist.m3u8"]',1)
+          # 2 note
+          old='لو قناة مشتغلتش، التطبيق هيقول لك على طول.'
+          assert old in s
+          s=s.replace(old, old+' التطبيق بيجرب مصدر تاني لوحده لو فيه، ولو قناة فشلت مرتين بتتخفى من القايمة لأنها مش بتشتغل عندك. في آخر الصفحة زرار يرجّعها.',1)
+          # 3 new player logic
+          JS=r'''
+          var BADK='tvBad2';var bad={};try{bad=JSON.parse(localStorage.getItem(BADK)||'{}')}catch(e){}
+          function saveBad(){try{localStorage.setItem(BADK,JSON.stringify(bad))}catch(e){}}
+          function srcs(s){return [s.u].concat(s.b||[])}
+          function start(key,s,idx){
+            idx=idx||0;var list=srcs(s),u=list[idx];
+            var hlsMode=u.indexOf('.m3u8')>=0;
+            if(hlsMode&&!(window.Hls&&window.Hls.isSupported())){say('مش قادر أشغل المشغل. تأكد من الإنترنت وجرب تاني');return}
+            cur=key;mark(key);
+            document.getElementById('now').textContent='القناة الحالية: '+s.n;
+            document.getElementById('stop').hidden=false;
+            say(idx?('بجرب المصدر رقم '+(idx+1)+': '+s.n):('جاري التشغيل: '+s.n));
+            clearTimeout(timer);
+            var settled=false;
+            function fail(){
+              if(settled||cur!==key)return;settled=true;clearTimeout(timer);
+              if(h){try{h.destroy()}catch(e){}h=null}
+              try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
+              if(idx+1<list.length){
+                say('المصدر رقم '+(idx+1)+' مش شغال لـ '+s.n+'، بجرب المصدر التاني');
+                setTimeout(function(){if(cur===key)start(key,s,idx+1)},2500);
+              }else{
+                bad[s.n]=(bad[s.n]||0)+1;saveBad();
+                say('مش شغالة: '+s.n+(bad[s.n]>=2?'. القناة دي فشلت مرتين، هتتخفى من القايمة المرة الجاية لأنها مش بتشتغل عندك':'. جرب قناة تانية'));
+              }
+            }
+            timer=setTimeout(function(){if(cur===key&&!(v.currentTime>0))fail()},15000);
+            if(hlsMode){
+              h=new Hls();
+              h.on(Hls.Events.ERROR,function(e,d){if(d.fatal&&cur===key){if(v.currentTime>0){say('القناة بتقطع: '+s.n+'. جرب تاني')}else{fail()}}});
+              h.on(Hls.Events.MANIFEST_PARSED,function(){v.hidden=false;var pp=v.play();if(pp&&pp.catch)pp.catch(function(){})});
+              h.loadSource(u);h.attachMedia(v);
+            }else{
+              v.onerror=function(){if(cur===key)fail()};
+              v.src=u;var pp=v.play();if(pp&&pp.catch)pp.catch(function(){});
+            }
+          }
+          v.addEventListener('playing',function(){if(cur){var p=cur.split(':');var n=SECTIONS[+p[0]].items[+p[1]].n;if(bad[n]){delete bad[n];saveBad()}}});
+          '''
+          marker="var secEl=document.getElementById('sections')"
+          assert marker in s
+          s=s.replace(marker, JS+marker,1)
+          # 4 hide bad
+          a="  c.items.forEach(function(s,k){\n"
+          assert a in s
+          s=s.replace(a,"  var hid=0;\n  c.items.forEach(function(s,k){\n    if((bad[s.n]||0)>=2){hid++;return}\n",1)
+          b="    secEl.appendChild(b);\n  });\n});"
+          assert b in s
+          s=s.replace(b,"    secEl.appendChild(b);\n  });\n  if(hid){var q=document.createElement('p');q.className='note';q.textContent='اتخفى '+hid+' قناة من القسم ده لأنها مش بتشتغل عندك.';secEl.appendChild(q)}\n  anyHid+=hid;\n});\nif(anyHid){var rb=document.createElement('button');rb.type='button';rb.textContent='اظهر القنوات المخفية';rb.onclick=function(){bad={};saveBad();location.reload()};secEl.appendChild(rb)}",1)
+          s=s.replace("SECTIONS.forEach(function(c,i){","var anyHid=0;\nSECTIONS.forEach(function(c,i){",1)
+          open(p,'w',encoding='utf-8').write(s)
+          # js syntax check helper
+          m=re.findall(r'<script>(.*?)</script>',s,re.S)
+          open('/tmp/tvcheck.js','w',encoding='utf-8').write(m[-1])
+          print('patched')
+          EOF_P
+          python3 patch_tv.py
+          node --check /tmp/tvcheck.js
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add tv/index.html
+          git commit -m "TV: backup sources, spoken failover, hide dead channels" || echo nothing
+          git pull --rebase
+          git push
