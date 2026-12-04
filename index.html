@@ -122,6 +122,8 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 <main id="p-set" hidden>
 <h2 tabindex="-1">إعدادات التطبيق</h2>
 <h2>صوت النقرة</h2>
+<p>اختار الصوت اللي يعجبك. كل زرار بيشغّل صوته وبيختاره.</p>
+<div id="tickopts"></div>
 <button type="button" id="testclick" class="main">جرّب صوت النقرة</button>
 <p id="testmsg" role="status" aria-live="assertive"></p>
 <h2>التثبيت</h2>
@@ -151,7 +153,7 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 </div>
 
 <script>
-const APPVER='7';
+const APPVER='8';
 (function(){
  try{
   if(sessionStorage.getItem('tf.upd')==='1')return;
@@ -306,26 +308,30 @@ function voiceDial(){
 }
 $('voicebtn').onclick=voiceDial;
 $('voice').onclick=voiceDial;
-// ---- key feedback: a Web Audio tone and a tiny WAV, whichever lands first
-const CLICK='data:audio/wav;base64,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';
-let ac=null,aud=null,lastTouch=0;
+// ---- key feedback: a very short tick, Web Audio plus a tiny WAV, whichever lands first
+const TICKS=[{"n": "تكة قصيرة", "f": 1100, "d": 2.5e-05, "v": 0.5, "u": "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YZABAAAAAP4Exwz9CT74b+Nu3zL2zRtCNPMmv/vB1MzMc+iOE+AvSCqkB7/gl9Cr4TIHpSZ2KtUQVex/1vzdwPzaHBMoRhfl9sPdBt169DITvyMcGwAAseVW3nXuOAoaHpkcYQex7WnhoOpWArsXGhzsDEX1uuXM6M/7JxEFGqUQDfzL6rLoxPbLCscWqxLIASvwAuo68/8EyhIyE1MGd/Vi7B/xAABwDnkSoAlk+nvvTvDz+wwKyhC7C7j++vKU8On44wVrDrwMTQKW9rnx3vYqAqMLygwRBRT6gPPB9Qb/sAgSDAIHQv2w9Xj1iPzIBcQKKggAABT43fW4+hQDEQmdCDkCffrK9pD5tAAmB3YI5APF/Bb4A/m9/ioF1gcDBdD+nfn8+Dj9QAPcBp8FiQA7+2H5KPyBAagFyAXnAdT8GPqF+wAAWQSQBeYCUP4H+0b7yP4GAw4FiAOe/xT8W/ve/cYBVwTWA7EAK/2z+0D9pwCBA9oDhgE4/j386vy1/54CogMcAi3/5fzU/PX+vQE+A3UC"}, {"n": "تكة حادة", "f": 1200, "d": 2e-05, "v": 0.6, "u": "data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUABAAAAAPcIfAtXAm/4lduE2EcZuD/1HAAAQOIQuQbhYTb4OYAOPPop15fCAAAmO+QlJwWF8/HPlNTTF400OhUAAI7rP8+26mAl1yf3CQr87uPL1QAApygLGooDbPf53ijiYBAeJJcOAADz8X7eXvGvGWIb2QZH/bXs/uIAAPAb5hFvAhv6Tel960EL0hgHCgAAWPb56PL1pxHRErUEIf6+8hDsAAA0E00MrAHz+2bw6PG8Bw8R5AYAAF35LPAX+SIM7ww8A7f+4/ZN8gAAMg10CCYBN/1H9VD2UQW5C7wEAABw+yD1QPtWCOMIOQIe/735lvYAABIJzwXKABb+ovhY+acDDwhBAwAA3vyG+L38uwUcBocBZf+y+4f5AAA8Bv4DiwCw/vD6bfuCAokFPAIAANn93frC/fADMwQMAZb/C/2O+w=="}, {"n": "تكة أعمق", "f": 1000, "d": 4e-05, "v": 0.45, "u": "data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YYACAAAAADMExgtfDAAAw+v53THkAAAXI3E0vCQAAPLbfc2e3AAAuiKnMBUiAACN3iPRLN8AADcgIy2eHwAA+OCG1IzhAADjHeApVR0AADbjq9e/4wAAuxvZJjcbAABL5ZXayuUAALoZCyQ/GQAAOedJ3a/nAADeF3AhbBcAAAPpy99w6QAAJBYFH7sVAACs6h/iEusAAIsUyBwpFAAAN+xI5JXsAAAPE7MatBIAAKXtSOb87QAArhHFGFoRAAD57iToSu8AAGcQ+xYZEAAANPDd6X/wAAA4D1IV7w4AAFjxd+ue8QAAHg7IE9sNAABn8vPsqPIAABkNWhLbDAAAY/NT7p/zAAAnDAYR7QsAAEz0mu+E9AAARgvLDxALAAAk9crwWPUAAHUKpw5DCgAA7fXj8R32AAC0CZgNhgkAAKj26PLU9gAAAAmcDNUIAABV99rzfvcAAFoIswsyCAAA9fe79Bv4AAC/B9sKmgcAAIr4jPWt+AAAMAcSCg4HAAAU+U32NfkAAKsGWAmLBgAAlPkA97L5AAAwBqsIEgYAAAv6p/cn+gAAvQUKCKIFAAB5+kH4k/oAAFMFdgc6BQAA3/rR+Pj6AADwBOwG2QQAAD77VvlV+wAAlQRsBn8EAACW+9H5q/sAAEAE9QUsBAAA6PtD+vv7AADyA4cF3wMAADT8rvpG/AAAqQMgBZcDAAB6/BD7i/wAAGUDwQRVAwAAu/xr+8v8AAAmA2kEFwMAAPj8wPsG/QAA7AIYBN4CAAAw/Q/8Pf0AALYCzAOpAgAAZP1Y/HD9AACEAoYDeAIAAJT9m/yg/QAAVQJFA0oCAADB/dr8zP0AACoCCAMgAgAA6/0U/fX9"}];
+let tickIdx=0;
+try{tickIdx=parseInt(store.get('tf.tick',0),10)||0}catch(e){tickIdx=0}
+if(!(tickIdx>=0&&tickIdx<TICKS.length))tickIdx=0;
+let ac=null,lastTouch=0;
+const auds=[];
 function ensureCtx(){
  try{
   if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}
   if(ac&&ac.state==='suspended')ac.resume();
  }catch(e){}
 }
-function ensureAud(){
- try{if(!aud){aud=new Audio(CLICK);aud.preload='auto';aud.volume=1}}catch(e){}
- return aud;
+function audFor(i){
+ try{if(!auds[i]){auds[i]=new Audio(TICKS[i].u);auds[i].preload='auto';auds[i].volume=1}}catch(e){}
+ return auds[i];
 }
-function playAud(){
- const a=ensureAud();if(!a)return false;
+function playAud(i){
+ const a=audFor(i);if(!a)return false;
  try{a.pause();a.currentTime=0;a.volume=1;const p=a.play();if(p&&p.catch)p.catch(()=>{});return true}catch(e){return false}
 }
 function unlock(){
  ensureCtx();
- const a=ensureAud();
+ const a=audFor(tickIdx);
  if(a){try{a.volume=0;const p=a.play();
   if(p&&p.then)p.then(()=>{a.pause();a.currentTime=0;a.volume=1}).catch(()=>{a.volume=1});
   else a.volume=1}catch(e){try{a.volume=1}catch(x){}}}
@@ -336,16 +342,17 @@ function tone(freq,dur,vol){
   const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
   o.type='sine';o.frequency.value=freq;
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(vol||0.9,t+0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.15));
-  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+(dur||0.15)+0.02);
+  g.gain.exponentialRampToValueAtTime(vol||0.5,t+0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+0.01);
   return true;
  }catch(e){return false}
 }
-function click(freq){
- playAud();
- tone(freq||1000,0.15,0.9);
- try{if(navigator.vibrate)navigator.vibrate(20)}catch(e){}
+function tick(mult){
+ const i=tickIdx,t=TICKS[i],f=Math.round(t.f*(mult||1)),v=t.v*(mult?0.85:1);
+ playAud(i);
+ tone(f,t.d,v);
+ try{if(navigator.vibrate)navigator.vibrate(12)}catch(e){}
 }
 ['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
 
@@ -360,11 +367,11 @@ function renderPad(){
  $('padmatch').textContent=m?'الرقم ده بتاع '+m.name:'';
 }
 document.querySelectorAll('.pad button').forEach(b=>{
- b.addEventListener('touchstart',()=>{lastTouch=Date.now();click(1000)},{passive:true});
- b.onclick=()=>{if(Date.now()-lastTouch>700)click(1000);pad+=b.dataset.d;$('padmsg').textContent='';renderPad()};
+ b.addEventListener('touchstart',()=>{lastTouch=Date.now();tick()},{passive:true});
+ b.onclick=()=>{if(Date.now()-lastTouch>700)tick();pad+=b.dataset.d;$('padmsg').textContent='';renderPad()};
 });
-$('paddel').addEventListener('touchstart',()=>{lastTouch=Date.now();click(620)},{passive:true});
-$('paddel').onclick=()=>{if(Date.now()-lastTouch>700)click(620);if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
+$('paddel').addEventListener('touchstart',()=>{lastTouch=Date.now();tick(0.7)},{passive:true});
+$('paddel').onclick=()=>{if(Date.now()-lastTouch>700)tick(0.7);if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
  pad=pad.slice(0,-1);renderPad();$('padmsg').textContent='تم حذف آخر رقم'};
 $('padcall').onclick=e=>{const d=clean(pad);
  if(!d){e.preventDefault();$('padmsg').textContent='اكتب الرقم الأول';return}
@@ -372,18 +379,30 @@ $('padcall').onclick=e=>{const d=clean(pad);
  log.unshift({name:m?m.name:pad,phone:pad,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log)};
 renderPad();
 
+const tickBox=$('tickopts');
+TICKS.forEach((t,i)=>{
+ const b=document.createElement('button');b.type='button';b.className='main';b.textContent=t.n;
+ b.setAttribute('aria-pressed',String(i===tickIdx));
+ b.onclick=()=>{
+  tickIdx=i;store.set('tf.tick',i);
+  playAud(i);tone(t.f,t.d,t.v);
+  [...tickBox.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(j===i)));
+  $('testmsg').textContent='تم اختيار '+t.n;
+ };
+ tickBox.appendChild(b);
+});
 $('testclick').onclick=async()=>{
  const m=$('testmsg');m.textContent='';
  unlock();
  let okAud=false;
- const a=ensureAud();
+ const a=audFor(tickIdx);
  if(a){try{a.currentTime=0;a.volume=1;await a.play();okAud=true}catch(e){okAud=false}}
  const okCtx=!!(ac&&ac.state==='running');
- for(let i=0;i<3;i++)setTimeout(()=>click(1000),i*280);
+ for(let i=0;i<4;i++)setTimeout(()=>tick(),i*320);
  setTimeout(()=>{
-  m.textContent=(okAud||okCtx)?'الصوت شغال في المتصفح ده. لو مش سامع النقرة، ارفع صوت الوسائط في التليفون'
+  m.textContent=(okAud||okCtx)?'الصوت شغال في المتصفح ده. لو مش سامع التكة، ارفع صوت الوسائط في التليفون'
    :'الصوت مش شغال في المتصفح ده';
- },1000);
+ },1300);
 };
 
 // ---- lock: PIN (salted SHA-256) and optional fingerprint (WebAuthn)
