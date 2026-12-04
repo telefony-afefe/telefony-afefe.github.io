@@ -290,6 +290,31 @@ function voiceDial(){
 }
 $('voicebtn').onclick=voiceDial;
 $('voice').onclick=voiceDial;
+// ---- key feedback: a short click tone and a light vibration, no audio files
+let ac=null;
+function tone(freq,dur){
+ try{
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}
+  if(ac){
+   if(ac.state==='suspended')ac.resume();
+   const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+   o.type='sine';o.frequency.value=freq;
+   g.gain.setValueAtTime(0.0001,t);
+   g.gain.exponentialRampToValueAtTime(0.3,t+0.008);
+   g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.06));
+   o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+(dur||0.06)+0.01);
+  }
+ }catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate(15)}catch(e){}
+}
+// a real tap anywhere unlocks audio, so the very first key press already sounds
+document.addEventListener('pointerdown',()=>{
+ try{
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}
+  if(ac&&ac.state==='suspended')ac.resume();
+ }catch(e){}
+},{passive:true});
+
 // ---- dial pad
 let pad='';
 function padMatch(d){const t=d.slice(-9);if(t.length<7)return null;
@@ -300,8 +325,8 @@ function renderPad(){
  const m=pad?padMatch(clean(pad)):null;
  $('padmatch').textContent=m?'الرقم ده بتاع '+m.name:'';
 }
-document.querySelectorAll('.pad button').forEach(b=>{b.onclick=()=>{pad+=b.dataset.d;$('padmsg').textContent='';renderPad()}});
-$('paddel').onclick=()=>{if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
+document.querySelectorAll('.pad button').forEach(b=>{b.onclick=()=>{tone(900);pad+=b.dataset.d;$('padmsg').textContent='';renderPad()}});
+$('paddel').onclick=()=>{tone(520);if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
  pad=pad.slice(0,-1);renderPad();$('padmsg').textContent='تم حذف آخر رقم'};
 $('padcall').onclick=e=>{const d=clean(pad);
  if(!d){e.preventDefault();$('padmsg').textContent='اكتب الرقم الأول';return}
