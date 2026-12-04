@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123a63">
+<title>تلفزيون</title>
+<link rel="manifest" href="tv-manifest.json">
+<style>
+*{box-sizing:border-box}
+body{font-family:sans-serif;margin:0;background:#eef3f9;color:#111;font-size:22px;line-height:1.5;padding:0 0 210px}
+header{background:#123a63;color:#fff;padding:14px 16px}
+h1{font-size:30px;margin:0}
+main{padding:12px 14px}
+h2{font-size:26px;margin:16px 0 6px}
+button{display:block;width:100%;min-height:88px;margin:10px 0;padding:12px 14px;font-size:24px;font-weight:bold;border:3px solid #123a63;border-radius:16px;background:#fff;color:#123a63;font-family:inherit;text-align:center}
+button[aria-pressed="true"]{background:#0b7a3b;border-color:#075a2b;color:#fff}
+button.stop{background:#a00;border-color:#700;color:#fff;margin:0}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:3px solid #123a63;padding:10px}
+#status{min-height:1.5em;font-weight:bold;margin:6px 2px}
+#now{margin:8px 2px 0;font-weight:bold;min-height:1.4em}
+.note{background:#fff7d6;border:2px solid #d6b100;border-radius:12px;padding:10px;font-size:20px}
+:focus-visible{outline:6px solid #f5a000;outline-offset:2px}
+video{width:100%;max-height:38vh;background:#000;border-radius:12px;margin:8px 0}
+
+</style>
+</head>
+<body>
+<header><h1>تلفزيون</h1></header>
+<main>
+<p id="status" role="status" aria-live="assertive"></p>
+<video id="v" playsinline hidden></video>
+<h2>القنوات</h2>
+<div id="list"></div>
+<p class="note">الصوت بيطلع من صوت الوسائط في التليفون. القنوات محتاجة إنترنت. لو قناة مشتغلتش، جرب قناة تانية.</p>
+</main>
+<div id="bar">
+<button type="button" id="stop" class="stop" hidden>إيقاف القناة</button>
+<p id="now" role="status" aria-live="polite"></p>
+</div>
+<script>
+var ready=false;
+function loadHls(){
+  return fetch('hls-a.txt',{cache:'force-cache'}).then(function(r){return r.text()}).then(function(a){
+    return fetch('hls-b.txt',{cache:'force-cache'}).then(function(r){return r.text()}).then(function(b){
+      var s=document.createElement('script');
+      s.src=URL.createObjectURL(new Blob([a+b],{type:'text/javascript'}));
+      document.head.appendChild(s);
+      s.onload=function(){ready=true};
+      s.onerror=function(){ready=false};
+    });
+  }).catch(function(){ready=false});
+}
+var hlsP=loadHls();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}
+const ST=[{"n": "نجوم تي في", "u": "https://nogoumtv.nrpstream.com/hls/stream.m3u8"}, {"n": "وطن", "u": "https://rp.tactivemedia.com/watantv_source/live/playlist.m3u8"}, {"n": "هدى", "u": "https://cdn.bestream.io:19360/elfaro1/elfaro1.m3u8"}, {"n": "ATV", "u": "https://stream.atvsat.com/atvsatlive/smil:atvsatlive.smil/playlist.m3u8"}, {"n": "9090 تي في", "u": "https://9090video.mobtada.com/hls/stream.m3u8"}, {"n": "العربية", "u": "https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8"}, {"n": "العالم اليوم", "u": "https://mn-nl.mncdn.com/mekameleen/smil:mekameleentv.smil/chunklist_b928000.m3u8"}];
+const $=id=>document.getElementById(id);
+const v=$('v');let cur=-1,h=null,timer=null;
+const say=t=>{$('status').textContent='';setTimeout(()=>{$('status').textContent=t},50)};
+function mark(i){[...$('list').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)))}
+function stopAll(msg){
+ clearTimeout(timer);
+ if(h){try{h.destroy()}catch(e){}h=null}
+ try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
+ v.hidden=true;cur=-1;mark(-1);$('stop').hidden=true;$('now').textContent='';
+ if(msg)say(msg);
+}
+function start(i){
+ const s=ST[i];
+ if(!(window.Hls&&window.Hls.isSupported())){say('مش قادر أشغل المشغل. تأكد من الإنترنت وجرب تاني');return}
+ cur=i;mark(i);$('now').textContent='القناة الحالية: '+s.n;$('stop').hidden=false;
+ say('جاري التشغيل: '+s.n);
+ clearTimeout(timer);
+ timer=setTimeout(()=>{if(cur===i&&v.currentTime===0)say('مش شغالة: '+s.n+'. جرب قناة تانية')},18000);
+ h=new Hls();
+ h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){say('مش شغالة: '+s.n+'. جرب قناة تانية')}});
+ h.on(Hls.Events.MANIFEST_PARSED,()=>{v.hidden=false;const p=v.play();if(p&&p.catch)p.catch(()=>{})});
+ h.loadSource(s.u);h.attachMedia(v);
+}
+function play(i){
+ const s=ST[i];
+ stopAll('');
+ if(window.Hls&&window.Hls.isSupported()){start(i);return}
+ say('بجهز المشغل... استنى شوية');
+ hlsP.then(()=>{
+   if(window.Hls&&window.Hls.isSupported()){start(i)}
+   else{say('مش قادر أشغل المشغل. تأكد من الإنترنت وجرب تاني')}
+ });
+}
+v.addEventListener('playing',()=>{if(cur>=0)say('شغالة: '+ST[cur].n)});
+ST.forEach((s,i)=>{
+ const b=document.createElement('button');b.type='button';b.textContent=s.n;
+ b.setAttribute('aria-pressed','false');
+ b.onclick=()=>{if(cur===i)stopAll('تم الإيقاف');else play(i)};
+ $('list').appendChild(b);
+});
+$('stop').onclick=()=>stopAll('تم الإيقاف');
+</script>
+</body></html>
