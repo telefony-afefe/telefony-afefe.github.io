@@ -1,0 +1,11 @@
+package: name='eg.afefe.radio' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.INTERNET'
+application-label:'راديو'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+-rw-r--r-- 1 runner runner 11965 Dec  4 19:43 radio/radio.apk
+fa2122220829ebe95b1d5b4fde5e11f3e534c24784941a0417febd770dfce00a  radio/radio.apk
