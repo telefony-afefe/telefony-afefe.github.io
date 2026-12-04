@@ -1,0 +1,222 @@
+name: build-tv-apk
+on:
+  push:
+    paths:
+      - '.github/workflows/tvapk.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: write project
+        run: |
+          cat > settings.gradle <<'EOF_X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'tvapp'
+          include ':app'
+          EOF_X
+          cat > build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_X
+          cat > gradle.properties <<'EOF_X'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/tv app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-xhdpi
+          cp tv-192.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp tv-192.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          cat > app/build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'eg.afefe.tv'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'eg.afefe.tv'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF_X
+          cat > app/src/main/AndroidManifest.xml <<'EOF_X'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="تلفزيون"
+                  android:icon="@mipmap/ic_launcher"
+                  android:allowBackup="false"
+                  android:usesCleartextTraffic="false"
+                  android:supportsRtl="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|layoutDirection">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_X
+          cat > app/src/main/java/eg/afefe/tv/MainActivity.java <<'EOF_X'
+          package eg.afefe.tv;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              static final String HOME = "https://telefony-afefe.github.io/tv/";
+              static final String HOST = "telefony-afefe.github.io";
+              WebView web;
+
+              @Override
+              protected void onCreate(Bundle s) {
+                  super.onCreate(s);
+                  setTitle("تلفزيون");
+                  web = new WebView(this);
+                  setContentView(web);
+                  WebSettings st = web.getSettings();
+                  st.setJavaScriptEnabled(true);
+                  st.setDomStorageEnabled(true);
+                  st.setMediaPlaybackRequiresUserGesture(false);
+                  st.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                  st.setUserAgentString(st.getUserAgentString() + " TelefonyApp");
+                  web.setWebChromeClient(new WebChromeClient());
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                          Uri u = r.getUrl();
+                          if (HOST.equals(u.getHost())) return false;
+                          try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                          return true;
+                      }
+
+                      @Override
+                      public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                          if (!r.isForMainFrame()) return;
+                          String h = "<html lang='ar' dir='rtl'><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+                                  + "<body style='font-size:26px;padding:20px;font-family:sans-serif'>"
+                                  + "<h1>مفيش إنترنت</h1><p>التلفزيون محتاج إنترنت عشان يشتغل. اتأكد إن النت شغال.</p>"
+                                  + "<a href='" + HOME + "' style='display:block;background:#0b3d91;color:#fff;text-align:center;padding:36px;border-radius:14px;text-decoration:none;font-weight:bold'>إعادة المحاولة</a>"
+                                  + "</body></html>";
+                          v.loadDataWithBaseURL(HOME, h, "text/html", "utf-8", null);
+                      }
+                  });
+                  if (s != null) web.restoreState(s); else web.loadUrl(HOME);
+              }
+
+              @Override
+              protected void onSaveInstanceState(Bundle o) {
+                  super.onSaveInstanceState(o);
+                  web.saveState(o);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+              }
+          }
+          EOF_X
+      - name: build
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: publish apk
+        run: |
+          mkdir -p app-out
+          cp app/build/outputs/apk/debug/app-debug.apk app-out/tv.apk
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging app-out/tv.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; echo; $ANDROID_HOME/build-tools/$BT/apksigner verify --verbose app-out/tv.apk | head -5; ls -l app-out/tv.apk; sha256sum app-out/tv.apk) > app-out/tv-build-info.txt 2>&1 || true
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          cp app-out/tv.apk tv/tv.apk
+          cp app-out/tv-build-info.txt tv/tv-build-info.txt
+          git add tv/tv.apk tv/tv-build-info.txt
+          git commit -m "Publish TV apk" || echo nothing
+          git pull --rebase
+          git push
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          cat > emutv.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          for i in $(seq 1 40); do c=$(curl -s -o /dev/null -w '%{http_code}' https://telefony-afefe.github.io/tv/tv.apk); echo try $i $c; [ "$c" = 200 ] && break; sleep 15; done
+          curl -sIL https://telefony-afefe.github.io/tv/tv.apk | head -20
+          curl -sL -o dl.apk https://telefony-afefe.github.io/tv/tv.apk
+          ls -l dl.apk
+          cmp dl.apk tv/tv.apk && echo DOWNLOAD_MATCHES_REPO
+          adb install -r dl.apk
+          adb shell pm list packages | grep eg.afefe.tv
+          adb shell am start -n eg.afefe.tv/.MainActivity
+          sleep 30
+          adb shell uiautomator dump /sdcard/u1.xml
+          adb pull /sdcard/u1.xml u1.xml
+          adb exec-out screencap -p > emu-tv-1.png
+          python3 - <<'EOF_P'
+          import re
+          x=open('u1.xml',encoding='utf-8').read()
+          print('TEXTS1', re.findall(r'text="([^"]{3,60})"',x)[:25])
+          m=re.search(r'text="نجوم إف إم، إذاعة[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) or re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*text="نجوم إف إم، إذاعة',x)
+          if m:
+              a=[int(v) for v in m.groups()]
+              open('tap.txt','w').write('%d %d'%((a[0]+a[2])//2,(a[1]+a[3])//2))
+              print('TAP', open('tap.txt').read())
+          else:
+              print('NO_NOGOUM_NODE')
+          EOF_P
+          if [ -f tap.txt ]; then adb shell input tap $(cat tap.txt); sleep 15; adb shell uiautomator dump /sdcard/u2.xml; adb pull /sdcard/u2.xml u2.xml; adb exec-out screencap -p > emu-tv-2.png; grep -o 'text="[^"]*\(شغالة\|مش شغال\|جاري\|لسه\)[^"]*"' u2.xml | head; fi
+          adb logcat -d | grep -iE "chromium|AndroidRuntime|FATAL|eg.afefe.tv" | tail -30
+          EOF_E
+      - name: emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emutv.sh > emutv-out.txt 2>&1
+      - name: publish emulator log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p tv/emu
+          cp emutv-out.txt tv/emu/emutv-log.txt || echo "no log" > tv/emu/emutv-log.txt
+          cp emu-tv-1.png emu-tv-2.png u1.xml u2.xml tv/emu/ 2>/dev/null || true
+          git add tv/emu
+          git commit -m "TV emulator log" || echo nothing
+          git pull --rebase
+          git push
