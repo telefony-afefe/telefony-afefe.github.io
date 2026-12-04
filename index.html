@@ -9,7 +9,7 @@
 
 <style>
 *{box-sizing:border-box}
-body{font-family:sans-serif;margin:0;background:#f4f6fb;color:#111;font-size:22px;line-height:1.5;padding-bottom:110px}
+body{font-family:sans-serif;margin:0;background:#f4f6fb;color:#111;font-size:22px;line-height:1.5;padding-bottom:230px}
 header{background:#0b3d91;color:#fff;padding:14px 16px}
 h1{font-size:30px;margin:0}
 h2{font-size:26px;margin:18px 0 8px}
@@ -23,8 +23,16 @@ button.warn{border-color:#a00;color:#a00}
 .card{background:#fff;border:2px solid #cdd5e6;border-radius:16px;padding:10px;margin:10px 0}
 .card p{margin:4px 6px}
 input{width:100%;min-height:64px;font-size:24px;margin:6px 0 10px;padding:8px 12px;border:3px solid #0b3d91;border-radius:12px;font-family:inherit}
-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:3px solid #0b3d91}
-nav button{margin:0;border:0;border-radius:0;min-height:84px;font-size:18px;background:#fff}
+#padnum{font-size:38px;font-weight:bold;direction:ltr;text-align:center;background:#fff;border:3px solid #0b3d91;border-radius:14px;padding:14px 10px;min-height:84px;word-break:break-all;letter-spacing:2px;color:#0b3d91}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;direction:ltr;margin:14px 0}
+.pad button{margin:0;min-height:78px;font-size:32px;font-weight:bold;background:#fff;border:3px solid #0b3d91;border-radius:16px;color:#0b3d91;font-family:inherit}
+#padcall{min-height:88px;font-size:30px}
+#voicebar{position:fixed;bottom:80px;left:0;right:0;background:#fff;border-top:3px solid #0b3d91;padding:8px 10px 10px}
+#voicebar .big{margin:0;min-height:76px}
+#vbmsg{margin:8px 4px 0;min-height:1.4em;font-weight:bold}
+#vresults{max-height:36vh;overflow:auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:3px solid #0b3d91}
+nav button{margin:0;border:0;border-radius:0;min-height:80px;font-size:16px;background:#fff;line-height:1.2}
 nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 :focus-visible{outline:6px solid #f5a000;outline-offset:2px}
 [hidden]{display:none!important}
@@ -47,14 +55,40 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 </main>
 
 <div id="app" hidden>
+<div id="voicebar">
+<button type="button" id="voicebtn" class="big call" aria-label="أمر صوتي. اضغط وقل، رن على، ثم اسم الشخص">الأمر الصوتي: رن على أحمد</button>
+<p id="vbmsg" role="status" aria-live="assertive"></p>
+<div id="vresults"></div>
+</div>
+
 <p id="status" role="status" aria-live="polite" style="padding:0 14px"></p>
+
+<main id="p-pad">
+<h2 tabindex="-1">لوحة الأرقام</h2>
+<p id="padlabel">الرقم المكتوب</p>
+<div id="padnum" dir="ltr">لم تكتب رقم</div>
+<div class="pad" dir="ltr" role="group" aria-label="أزرار الأرقام">
+<button type="button" data-d="1" aria-label="واحد">1</button>
+<button type="button" data-d="2" aria-label="اتنين">2</button>
+<button type="button" data-d="3" aria-label="تلاتة">3</button>
+<button type="button" data-d="4" aria-label="أربعة">4</button>
+<button type="button" data-d="5" aria-label="خمسة">5</button>
+<button type="button" data-d="6" aria-label="ستة">6</button>
+<button type="button" data-d="7" aria-label="سبعة">7</button>
+<button type="button" data-d="8" aria-label="تمانية">8</button>
+<button type="button" data-d="9" aria-label="تسعة">9</button>
+<button type="button" data-d="*" aria-label="نجمة">*</button>
+<button type="button" data-d="0" aria-label="صفر">0</button>
+<button type="button" data-d="#" aria-label="هاش">#</button>
+</div>
+<a id="padcall" class="big call" href="tel:">اتصال</a>
+<button type="button" id="paddel">حذف آخر رقم</button>
+<p id="padmatch" role="status" aria-live="polite"></p>
+<p id="padmsg" role="status" aria-live="assertive"></p>
+</main>
 
 <main id="p-log">
 <h2 tabindex="-1">سجل المكالمات</h2>
-<div class="card" id="instcard">
-<button type="button" id="install" class="main">ثبّت التطبيق</button>
-<p id="inmsg" role="status" aria-live="assertive"></p>
-</div>
 
 <div id="loglist"></div>
 <div class="note" role="note"><p>هنا تظهر فقط المكالمات التي اتصلت بها من خلال تليفوني. المكالمات الواردة والفائتة لا يمكن عرضها هنا، لأن المتصفح لا يسمح بقراءة سجل التليفون. لرؤيتها افتح تطبيق الهاتف العادي.</p></div>
@@ -66,7 +100,6 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 <label for="q">ابحث بالاسم</label>
 <input id="q" type="search" autocomplete="off">
 <button type="button" id="voice" class="main">بحث بالصوت: قل اتصل بفلان</button>
-<div id="vresult" role="status" aria-live="assertive"></div>
 <div id="cats"></div>
 <div id="clist"></div>
 <h2>إضافة جهة اتصال</h2>
@@ -89,7 +122,11 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 <main id="p-set" hidden>
 <h2 tabindex="-1">إعدادات التطبيق</h2>
 <h2>التثبيت</h2>
-<button type="button" id="install2" class="main">ثبّت التطبيق</button>
+<div class="card" id="instcard">
+<button type="button" id="install" class="main">ثبّت التطبيق</button>
+<p id="inmsg" role="status" aria-live="assertive"></p>
+</div>
+
 <h2>القفل</h2>
 <p id="lockstate"></p>
 <label for="newpin">رقم سري جديد، من 4 إلى 8 أرقام</label>
@@ -102,10 +139,11 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 </main>
 
 <nav aria-label="التنقل الرئيسي">
-<button type="button" data-p="log" aria-current="page">السجل</button>
+<button type="button" data-p="pad" aria-current="page" aria-label="لوحة الأرقام">الأرقام</button>
 <button type="button" data-p="contacts">الجهات</button>
 <button type="button" data-p="fav">المفضلة</button>
 <button type="button" data-p="set">الإعدادات</button>
+<button type="button" data-p="log">السجل</button>
 </nav>
 </div>
 
@@ -133,7 +171,7 @@ function mkBtn(text,fn,cls){const b=document.createElement('button');b.type='but
 
 // ---- tabs
 function show(p){
- for(const x of ['log','contacts','fav','set'])$('p-'+x).hidden=x!==p;
+ for(const x of ['pad','log','contacts','fav','set'])$('p-'+x).hidden=x!==p;
  document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.p===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  render();
  const h=$('p-'+p).querySelector('h2');if(h)h.focus();
@@ -195,24 +233,77 @@ $('num').oninput=()=>{$('dial').href='tel:'+clean($('num').value)};
 $('dial').onclick=e=>{const n=clean($('num').value);if(!n){e.preventDefault();say('اكتب الرقم أولا');$('num').focus();return}
  log.unshift({name:n,phone:n,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log)};
 
-// ---- voice search (Web Speech API: needs https, mic permission, internet)
-$('voice').onclick=()=>{
- const R=window.SpeechRecognition||window.webkitSpeechRecognition,out=$('vresult');out.textContent='';
- if(!R){out.textContent='البحث بالصوت غير متاح في هذا المتصفح';return}
- const r=new R();r.lang='ar-EG';r.interimResults=false;r.maxAlternatives=3;
- out.textContent='جاري الاستماع. قل اتصل بفلان';
- r.onerror=e=>{out.textContent=e.error==='not-allowed'?'لازم تسمح للميكروفون':'لم أسمع جيدا. حاول مرة أخرى'};
+// ---- voice dialling (Web Speech API, ar-EG; needs https + internet + mic permission)
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const vmsg=t=>{$('vbmsg').textContent='';setTimeout(()=>{$('vbmsg').textContent=t},50)};
+function vclear(){const r=$('vresults');r.textContent='';}
+function targetOf(t){
+ let x=norm(t);
+ x=x.replace(/^(يا\s+)?(تليفوني|تلفوني)\s*/,'').replace(/^(يا\s+)/,'');
+ x=x.replace(/^(عايز|عاوز|ممكن|لو\s*سمحت|من\s*فضلك)\s*/,'');
+ const before=x;
+ x=x.replace(/^(ارن|اترن|رن|اتصل|تصل|كلم|كلمه|اتكلم\s*مع|اعمل\s*مكالمه\s*مع)\s*/,'');
+ const hadVerb=x!==before;
+ if(hadVerb)x=x.replace(/^(على|علي|بـ|ب|مع|ل)\s*/,'');
+ x=x.replace(/\s+/g,' ').trim();
+ return x}
+function findByName(t){
+ if(!t)return [];
+ return contacts.filter(c=>{const n=norm(c.name);return n.includes(t)||t.includes(n)||n.split(' ').some(w=>w.length>2&&t.includes(w))});
+}
+function vcall(c){
+ const box=$('vresults');box.textContent='';
+ vmsg('برن على '+c.name);
+ const a=document.createElement('a');a.className='big call';a.href='tel:'+clean(c.phone);
+ a.textContent='اتصل بـ '+c.name;box.appendChild(a);a.focus();
+ log.unshift({name:c.name,phone:c.phone,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log);
+ setTimeout(()=>{location.href='tel:'+clean(c.phone)},1500);
+}
+function voiceDial(){
+ vclear();
+ if(!SR){vmsg('البحث بالصوت مش متاح في المتصفح ده. استخدم خانة البحث بالكتابة في صفحة الجهات');return}
+ const r=new SR();r.lang='ar-EG';r.interimResults=false;r.maxAlternatives=5;
+ vmsg('جاري الاستماع. قل: رن على، ثم اسم الشخص');
+ r.onerror=e=>{
+  if(e.error==='not-allowed'||e.error==='service-not-allowed')vmsg('لازم تسمح للميكروفون من إعدادات المتصفح');
+  else if(e.error==='no-speech')vmsg('مسمعتش حاجة. اضغط الزرار تاني واتكلم');
+  else if(e.error==='network')vmsg('البحث بالصوت محتاج إنترنت');
+  else vmsg('حصلت مشكلة في السماع. جرب تاني')};
  r.onresult=ev=>{
-  const alts=[...ev.results[0]].map(a=>norm(a.transcript));let hit=[];
-  for(const t of alts){const q=t.replace(/^(ا|)تصل ب(ـ|)\s*/,'').replace(/^كلم\s*/,'').replace(/^ا?تصل\s*/,'').trim();
-   hit=contacts.filter(c=>{const n=norm(c.name);return q&&(n.includes(q)||q.includes(n))});if(hit.length)break}
-  out.textContent='';
-  if(!hit.length){out.textContent='لم أجد جهة بهذا الاسم. سمعت: '+alts[0];return}
-  if(hit.length>1){out.textContent='وجدت أكثر من جهة. اختر من القائمة.';$('q').value=norm(alts[0]).replace(/^(ا|)تصل ب\s*/,'');renderContacts();return}
-  const a=callLink(hit[0].name,hit[0].phone);out.appendChild(a);a.focus();
+  const alts=[...ev.results[0]].map(x=>x.transcript);vclear();
+  let hits=[],heard='';
+  for(const t of alts){heard=t;const q=targetOf(t);hits=findByName(q);if(hits.length)break}
+  if(!hits.length){vmsg('ملقيتش جهة بالاسم ده. سمعت: '+(heard||'ولا حاجة'));return}
+  if(hits.length===1){vcall(hits[0]);return}
+  vmsg('فيه أكتر من جهة بالاسم ده. اختر من '+hits.length+' زراير تحت زرار الأمر الصوتي');
+  const box=$('vresults');
+  hits.slice(0,6).forEach(c=>{
+   const b=document.createElement('button');b.type='button';b.className='big call';
+   b.textContent='اتصل بـ '+c.name+(c.cat?'، '+c.cat:'');
+   b.onclick=()=>vcall(c);box.appendChild(b)});
  };
- try{r.start()}catch(e){out.textContent='تعذر بدء الاستماع'}
-};
+ try{r.start()}catch(e){vmsg('تعذر بدء الاستماع. جرب تاني')}
+}
+$('voicebtn').onclick=voiceDial;
+$('voice').onclick=voiceDial;
+// ---- dial pad
+let pad='';
+function padMatch(d){const t=d.slice(-9);if(t.length<7)return null;
+ return contacts.find(c=>{const p=clean(c.phone).replace(/^\+?20/,'0');return p.slice(-9)===t})||null}
+function renderPad(){
+ $('padnum').textContent=pad||'لم تكتب رقم';
+ $('padcall').href='tel:'+pad;
+ const m=pad?padMatch(clean(pad)):null;
+ $('padmatch').textContent=m?'الرقم ده بتاع '+m.name:'';
+}
+document.querySelectorAll('.pad button').forEach(b=>{b.onclick=()=>{pad+=b.dataset.d;$('padmsg').textContent='';renderPad()}});
+$('paddel').onclick=()=>{if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
+ pad=pad.slice(0,-1);renderPad();$('padmsg').textContent='تم حذف آخر رقم'};
+$('padcall').onclick=e=>{const d=clean(pad);
+ if(!d){e.preventDefault();$('padmsg').textContent='اكتب الرقم الأول';return}
+ const m=padMatch(d);
+ log.unshift({name:m?m.name:pad,phone:pad,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log)};
+renderPad();
 
 // ---- lock: PIN (salted SHA-256) and optional fingerprint (WebAuthn)
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -236,7 +327,7 @@ $('setfp').onclick=async()=>{
  }catch(e){say('لم يتم تفعيل القفل بالبصمة')}};
 $('rmfp').onclick=()=>{store.del('tf.cred');renderSet();say('تم إلغاء القفل بالبصمة')};
 
-function openApp(){$('lock').hidden=true;$('app').hidden=false;show('log')}
+function openApp(){$('lock').hidden=true;$('app').hidden=false;show('pad')}
 let fails=0,wait=0;
 $('pinok').onclick=async()=>{
  if(Date.now()<wait){$('lockmsg').textContent='انتظر قليلا ثم حاول مرة أخرى';return}
@@ -263,8 +354,8 @@ async function doInstall(){
  try{dip.prompt();const r=await dip.userChoice;dip=null;
   inmsg(r.outcome==='accepted'?'التطبيق اتثبت':'تم إلغاء التثبيت. اضغط ثبّت التطبيق للمحاولة مرة أخرى')}
  catch(e){inmsg(manual)}}
-$('install').onclick=doInstall;$('install2').onclick=doInstall;
-if(standalone()){$('instcard').hidden=true;$('install2').hidden=true}
+$('install').onclick=doInstall;
+if(standalone()){$('instcard').hidden=true}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 (function start(){
  const pin=store.get('tf.pin',null),cred=store.get('tf.cred',null);
