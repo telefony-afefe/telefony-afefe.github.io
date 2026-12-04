@@ -1,0 +1,72 @@
+name: app-guide
+on:
+  push:
+    paths:
+      - '.github/workflows/appguide.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: write page
+        run: |
+          cat > app/index.html <<'EOF_H'
+          <!doctype html>
+          <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مُعلن المتصل</title>
+          <style>body{font-family:sans-serif;font-size:24px;line-height:1.7;padding:16px;background:#fff8e8;color:#111}a.b{display:block;background:#0b3d91;color:#fff;font-size:30px;font-weight:bold;text-align:center;padding:40px 10px;border-radius:16px;text-decoration:none;margin:20px 0}h1{font-size:32px}h2{font-size:27px;margin-top:34px;background:#0b3d91;color:#fff;padding:8px;border-radius:10px}li{margin:14px 0}.note{background:#fff;border:2px solid #d6b100;border-radius:12px;padding:10px}:focus-visible{outline:6px solid #f5a000}</style></head>
+          <body>
+          <h1>مُعلن المتصل</h1>
+          <a class="b" href="telefony.apk">تحميل مُعلن المتصل</a>
+          <p>التطبيق ده من غير إعلانات خالص، ومش محتاج إنترنت، وأسماء الناس وأرقامهم بتفضل على موبايلك بس.</p>
+
+          <h2>أولاً: التحميل والتثبيت</h2>
+          <ol>
+          <li>اضغط على الزرار الأزرق الكبير فوق: تحميل مُعلن المتصل.</li>
+          <li>لو سألك المتصفح إنت عايز تنزل الملف، قول موافق.</li>
+          <li>افتح الملف اللي نزل، من الإشعار أو من تطبيق الملفات، مجلد التنزيلات.</li>
+          <li>لو ظهرت رسالة إن مصدر التثبيت مش مسموح، اضغط الإعدادات، وشغّل زرار السماح بالتثبيت من المصدر ده، وارجع.</li>
+          <li>لو ظهرت رسالة إن التطبيق غير موثق أو غير آمن، اضغط المزيد أو تفاصيل، وبعدين اضغط تثبيت على أي حال. التطبيق مش على المتجر، عشان كده الموبايل بيحذر.</li>
+          <li>اضغط تثبيت. بعد ما يخلص اضغط فتح.</li>
+          </ol>
+
+          <h2>ثانياً: تجهيز التطبيق</h2>
+          <p>جوه التطبيق خمس أزرار. اضغط عليهم بالترتيب.</p>
+          <ol>
+          <li>الخطوة 1: السماح بقراءة أسماء الأصدقاء. هتظهر رسالة من الموبايل، اضغط السماح.</li>
+          <li>الخطوة 2: تفعيل إعلان المتصل. هتظهر رسالة من الموبايل بتسأل لو عايز تخلي مُعلن المتصل هو تطبيق هوية المتصل أو فلترة المكالمات. اختار مُعلن المتصل واضغط موافق.</li>
+          <li>أعلى الشاشة سطر بيتقرا تلقائي. لازم يقول: الأسماء مسموح، الإعلان متفعل. لو قال لسه مش متفعل، اعمل الخطوة 2 تاني.</li>
+          <li>الخطوة 3: جرّب صوت اسم صديق. لازم تسمع: ماما بيتصل بيك.</li>
+          <li>الخطوة 4: جرّب صوت رقم غير محفوظ. لازم تسمع: اتصال من رقم، وبعدها الأرقام.</li>
+          <li>الخطوة 5: إعدادات البطارية. اختار مُعلن المتصل وخليه بدون قيود، عشان الموبايل ميقفلهوش.</li>
+          </ol>
+
+          <h2>ثالثاً: لو الخطوة 2 ما اشتغلتش</h2>
+          <p class="note">الخطوات دي من الشكل العام لأندرويد 14. أسماء الشاشات على هونر ممكن تختلف شوية، ومش متجربة على موبايلك.</p>
+          <ol>
+          <li>افتح الإعدادات.</li>
+          <li>اختار التطبيقات.</li>
+          <li>اختار التطبيقات الافتراضية، أو إدارة التطبيقات الافتراضية.</li>
+          <li>دور على تطبيق هوية المتصل والبريد العشوائي، أو تطبيق فلترة المكالمات.</li>
+          <li>اختار مُعلن المتصل.</li>
+          <li>ارجع لتطبيق مُعلن المتصل وشوف السطر اللي فوق.</li>
+          </ol>
+          <p>لو مفيش الخيار ده في موبايلك خالص، التطبيق مش هيقدر يعلن المكالمات، وهنقولك على بديل.</p>
+
+          <h2>رابعاً: إزاي تعرف إنه شغال</h2>
+          <ol>
+          <li>اطلب من حد يكلمك وموبايلك متقفل أو بيرن.</li>
+          <li>قبل الرنة أو معاها لازم تسمع صوت بيقول اسم المتصل بيتصل بيك.</li>
+          <li>لو الرقم مش محفوظ هتسمع اتصال من رقم وبعده الأرقام.</li>
+          <li>لو مسمعتش حاجة: ارجع لقسم ثالثاً، وبعدها قسم تجهيز التطبيق الخطوة 5.</li>
+          </ol>
+          </body></html>
+          EOF_H
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add app/index.html
+          git commit -m "Announcer guide page" || echo nothing
+          git pull --rebase
+          git push
