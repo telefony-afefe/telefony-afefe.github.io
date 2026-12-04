@@ -121,6 +121,9 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 
 <main id="p-set" hidden>
 <h2 tabindex="-1">إعدادات التطبيق</h2>
+<h2>صوت النقرة</h2>
+<button type="button" id="testclick" class="main">جرّب صوت النقرة</button>
+<p id="testmsg" role="status" aria-live="assertive"></p>
 <h2>التثبيت</h2>
 <div class="card" id="instcard">
 <button type="button" id="install" class="main">ثبّت التطبيق</button>
@@ -148,6 +151,19 @@ nav button[aria-current="page"]{background:#0b3d91;color:#fff}
 </div>
 
 <script>
+const APPVER='7';
+(function(){
+ try{
+  if(sessionStorage.getItem('tf.upd')==='1')return;
+  fetch('index.html?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+   const m=t.match(/const APPVER='(\d+)'/);
+   if(m&&parseInt(m[1],10)>parseInt(APPVER,10)){
+    sessionStorage.setItem('tf.upd','1');
+    location.replace('index.html?ver='+Date.now());
+   }
+  }).catch(()=>{});
+ }catch(e){}
+})();
 const $=id=>document.getElementById(id);
 const say=t=>{$('status').textContent='';setTimeout(()=>{$('status').textContent=t},50)};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -290,30 +306,48 @@ function voiceDial(){
 }
 $('voicebtn').onclick=voiceDial;
 $('voice').onclick=voiceDial;
-// ---- key feedback: a short click tone and a light vibration, no audio files
-let ac=null;
-function tone(freq,dur){
- try{
-  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}
-  if(ac){
-   if(ac.state==='suspended')ac.resume();
-   const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
-   o.type='sine';o.frequency.value=freq;
-   g.gain.setValueAtTime(0.0001,t);
-   g.gain.exponentialRampToValueAtTime(0.3,t+0.008);
-   g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.06));
-   o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+(dur||0.06)+0.01);
-  }
- }catch(e){}
- try{if(navigator.vibrate)navigator.vibrate(15)}catch(e){}
-}
-// a real tap anywhere unlocks audio, so the very first key press already sounds
-document.addEventListener('pointerdown',()=>{
+// ---- key feedback: a Web Audio tone and a tiny WAV, whichever lands first
+const CLICK='data:audio/wav;base64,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';
+let ac=null,aud=null,lastTouch=0;
+function ensureCtx(){
  try{
   if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}
   if(ac&&ac.state==='suspended')ac.resume();
  }catch(e){}
-},{passive:true});
+}
+function ensureAud(){
+ try{if(!aud){aud=new Audio(CLICK);aud.preload='auto';aud.volume=1}}catch(e){}
+ return aud;
+}
+function playAud(){
+ const a=ensureAud();if(!a)return false;
+ try{a.pause();a.currentTime=0;a.volume=1;const p=a.play();if(p&&p.catch)p.catch(()=>{});return true}catch(e){return false}
+}
+function unlock(){
+ ensureCtx();
+ const a=ensureAud();
+ if(a){try{a.volume=0;const p=a.play();
+  if(p&&p.then)p.then(()=>{a.pause();a.currentTime=0;a.volume=1}).catch(()=>{a.volume=1});
+  else a.volume=1}catch(e){try{a.volume=1}catch(x){}}}
+}
+function tone(freq,dur,vol){
+ try{
+  ensureCtx();if(!ac)return false;
+  const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type='sine';o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||0.9,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.15));
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+(dur||0.15)+0.02);
+  return true;
+ }catch(e){return false}
+}
+function click(freq){
+ playAud();
+ tone(freq||1000,0.15,0.9);
+ try{if(navigator.vibrate)navigator.vibrate(20)}catch(e){}
+}
+['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
 
 // ---- dial pad
 let pad='';
@@ -325,14 +359,32 @@ function renderPad(){
  const m=pad?padMatch(clean(pad)):null;
  $('padmatch').textContent=m?'الرقم ده بتاع '+m.name:'';
 }
-document.querySelectorAll('.pad button').forEach(b=>{b.onclick=()=>{tone(900);pad+=b.dataset.d;$('padmsg').textContent='';renderPad()}});
-$('paddel').onclick=()=>{tone(520);if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
+document.querySelectorAll('.pad button').forEach(b=>{
+ b.addEventListener('touchstart',()=>{lastTouch=Date.now();click(1000)},{passive:true});
+ b.onclick=()=>{if(Date.now()-lastTouch>700)click(1000);pad+=b.dataset.d;$('padmsg').textContent='';renderPad()};
+});
+$('paddel').addEventListener('touchstart',()=>{lastTouch=Date.now();click(620)},{passive:true});
+$('paddel').onclick=()=>{if(Date.now()-lastTouch>700)click(620);if(!pad){$('padmsg').textContent='مفيش رقم لحذفه';return}
  pad=pad.slice(0,-1);renderPad();$('padmsg').textContent='تم حذف آخر رقم'};
 $('padcall').onclick=e=>{const d=clean(pad);
  if(!d){e.preventDefault();$('padmsg').textContent='اكتب الرقم الأول';return}
  const m=padMatch(d);
  log.unshift({name:m?m.name:pad,phone:pad,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log)};
 renderPad();
+
+$('testclick').onclick=async()=>{
+ const m=$('testmsg');m.textContent='';
+ unlock();
+ let okAud=false;
+ const a=ensureAud();
+ if(a){try{a.currentTime=0;a.volume=1;await a.play();okAud=true}catch(e){okAud=false}}
+ const okCtx=!!(ac&&ac.state==='running');
+ for(let i=0;i<3;i++)setTimeout(()=>click(1000),i*280);
+ setTimeout(()=>{
+  m.textContent=(okAud||okCtx)?'الصوت شغال في المتصفح ده. لو مش سامع النقرة، ارفع صوت الوسائط في التليفون'
+   :'الصوت مش شغال في المتصفح ده';
+ },1000);
+};
 
 // ---- lock: PIN (salted SHA-256) and optional fingerprint (WebAuthn)
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
