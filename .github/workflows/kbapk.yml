@@ -1,0 +1,1523 @@
+name: build-keyboard-apk
+on:
+  push:
+    paths:
+      - '.github/workflows/kbapk.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: write project
+        run: |
+          cat > settings.gradle <<'EOF_X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'kbapp'
+          include ':app'
+          EOF_X
+          cat > build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_X
+          cat > gradle.properties <<'EOF_X'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/keyboard app/src/main/res/xml app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-xhdpi
+          cat > app/build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'eg.afefe.keyboard'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'eg.afefe.keyboard'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          tasks.withType(JavaCompile) { options.encoding = 'UTF-8' }
+          EOF_X
+          cat > app/src/main/AndroidManifest.xml <<'EOF_X'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <application
+                  android:label="لوحة مفاتيح عفيفي"
+                  android:icon="@mipmap/ic_launcher"
+                  android:allowBackup="false"
+                  android:supportsRtl="true">
+                  <service
+                      android:name=".KeyboardService"
+                      android:label="لوحة مفاتيح عفيفي"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_INPUT_METHOD">
+                      <intent-filter>
+                          <action android:name="android.view.InputMethod" />
+                      </intent-filter>
+                      <meta-data android:name="android.view.im" android:resource="@xml/method" />
+                  </service>
+                  <activity android:name=".SettingsActivity" android:label="لوحة مفاتيح عفيفي" android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_X
+          cat > app/src/main/res/xml/method.xml <<'EOF_X'
+          <?xml version="1.0" encoding="utf-8"?>
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android"
+              android:settingsActivity="eg.afefe.keyboard.SettingsActivity">
+              <subtype android:label="عربي" android:imeSubtypeLocale="ar_EG" android:imeSubtypeMode="keyboard" />
+              <subtype android:label="English" android:imeSubtypeLocale="en_US" android:imeSubtypeMode="keyboard" />
+          </input-method>
+          EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/Key.java <<'EOF_X'
+          package eg.afefe.keyboard;
+
+          public class Key {
+              public String label;
+              public String desc;
+              public String commit;
+              public Runnable action;
+              public String[] alts;
+              public String[] altDescs;
+              public boolean repeat;
+              public boolean special;
+              public float weight = 1f;
+
+              public Key(String label, String desc, String commit) {
+                  this.label = label;
+                  this.desc = desc;
+                  this.commit = commit;
+              }
+
+              public static Key act(String label, String desc, Runnable r) {
+                  Key k = new Key(label, desc, null);
+                  k.action = r;
+                  k.special = true;
+                  return k;
+              }
+
+              public Key alts(String[] a, String[] d) {
+                  alts = a;
+                  altDescs = d;
+                  return this;
+              }
+
+              public Key w(float x) {
+                  weight = x;
+                  return this;
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/KeyView.java <<'EOF_X'
+          package eg.afefe.keyboard;
+
+          import android.content.Context;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.graphics.drawable.StateListDrawable;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import android.widget.TextView;
+
+          public class KeyView extends TextView {
+              static final int ACT_BASE = 0x7f0f0000;
+              final KeyboardService svc;
+              final Key key;
+              final Handler h = new Handler(Looper.getMainLooper());
+              boolean longFired = false;
+              boolean repeating = false;
+              float downX, downY;
+
+              final Runnable longRun = new Runnable() {
+                  public void run() {
+                      longFired = true;
+                      if (key.repeat) {
+                          repeating = true;
+                          h.post(repRun);
+                      } else if (key.alts != null) {
+                          svc.showAlternates(KeyView.this, key);
+                      }
+                  }
+              };
+              final Runnable repRun = new Runnable() {
+                  public void run() {
+                      if (!repeating) return;
+                      svc.feedbackSilent(KeyView.this);
+                      key.action.run();
+                      h.postDelayed(this, 55);
+                  }
+              };
+
+              public KeyView(Context c, KeyboardService s, Key k, int textSp) {
+                  super(c);
+                  svc = s;
+                  key = k;
+                  setText(k.label);
+                  setContentDescription(k.desc);
+                  setTextSize(textSp);
+                  setTextColor(Color.WHITE);
+                  setGravity(Gravity.CENTER);
+                  setClickable(true);
+                  setFocusable(false);
+                  setBackground(bg(k.special));
+                  setOnClickListener(new View.OnClickListener() {
+                      public void onClick(View v) {
+                          svc.feedback(KeyView.this);
+                          fire();
+                      }
+                  });
+              }
+
+              static StateListDrawable bg(boolean special) {
+                  StateListDrawable sl = new StateListDrawable();
+                  sl.addState(new int[]{android.R.attr.state_pressed}, rect(Color.parseColor("#2f6fed")));
+                  sl.addState(new int[]{}, rect(special ? Color.parseColor("#566075") : Color.parseColor("#3a4150")));
+                  return sl;
+              }
+
+              static GradientDrawable rect(int color) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(14f);
+                  return g;
+              }
+
+              void fire() {
+                  if (key.action != null) key.action.run();
+                  else if (key.commit != null) svc.commitKey(key.commit);
+              }
+
+              @Override
+              public boolean onTouchEvent(MotionEvent e) {
+                  if (svc.touchExploration()) return super.onTouchEvent(e);
+                  switch (e.getActionMasked()) {
+                      case MotionEvent.ACTION_DOWN:
+                          setPressed(true);
+                          longFired = false;
+                          repeating = false;
+                          downX = e.getX();
+                          downY = e.getY();
+                          if (key.alts != null || key.repeat) h.postDelayed(longRun, key.repeat ? 380 : 400);
+                          return true;
+                      case MotionEvent.ACTION_MOVE:
+                          if (Math.abs(e.getX() - downX) > getWidth() || Math.abs(e.getY() - downY) > getHeight()) {
+                              cancelTouch();
+                          }
+                          return true;
+                      case MotionEvent.ACTION_UP:
+                          boolean was = isPressed();
+                          setPressed(false);
+                          h.removeCallbacks(longRun);
+                          repeating = false;
+                          if (was && !longFired) {
+                              svc.feedback(this);
+                              fire();
+                          }
+                          return true;
+                      case MotionEvent.ACTION_CANCEL:
+                          cancelTouch();
+                          return true;
+                  }
+                  return true;
+              }
+
+              void cancelTouch() {
+                  setPressed(false);
+                  h.removeCallbacks(longRun);
+                  repeating = false;
+                  longFired = true;
+              }
+
+              @Override
+              public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+                  super.onInitializeAccessibilityNodeInfo(info);
+                  info.setClassName("android.widget.Button");
+                  if (key.alts != null) {
+                      for (int i = 0; i < key.alts.length; i++) {
+                          String d = key.altDescs != null && i < key.altDescs.length ? key.altDescs[i] : key.alts[i];
+                          info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACT_BASE + i, "اكتب " + d));
+                      }
+                  }
+              }
+
+              @Override
+              public boolean performAccessibilityAction(int action, Bundle args) {
+                  int i = action - ACT_BASE;
+                  if (key.alts != null && i >= 0 && i < key.alts.length) {
+                      svc.feedback(this);
+                      svc.commitKey(key.alts[i]);
+                      return true;
+                  }
+                  return super.performAccessibilityAction(action, args);
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/KeyboardService.java <<'EOF_X'
+          package eg.afefe.keyboard;
+
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.inputmethodservice.InputMethodService;
+          import android.os.Bundle;
+          import android.text.InputType;
+          import android.view.Gravity;
+          import android.view.HapticFeedbackConstants;
+          import android.view.KeyEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.accessibility.AccessibilityManager;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import android.view.inputmethod.EditorInfo;
+          import android.view.inputmethod.InputConnection;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.PopupWindow;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class KeyboardService extends InputMethodService {
+              static final String[] A_CH = {"ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي",
+                  "أ","إ","آ","ء","ئ","ؤ","ى","ة","ـ","لا"};
+              static final String[] A_NM = {"ألف","باء","تاء","ثاء","جيم","حاء","خاء","دال","ذال","راء","زاي","سين","شين","صاد","ضاد","طاء","ظاء","عين","غين","فاء","قاف","كاف","لام","ميم","نون","هاء","واو","ياء",
+                  "ألف بهمزة فوق","ألف بهمزة تحت","ألف مد","همزة","همزة على ياء","همزة على واو","ألف مقصورة","تاء مربوطة","كشيدة","لام ألف"};
+              static final String[] HK = {"\u064E","\u064B","\u064F","\u064C","\u0650","\u064D","\u0651","\u0652"};
+              static final String[] HK_NM = {"فتحة","تنوين فتح","ضمة","تنوين ضم","كسرة","تنوين كسر","شدة","سكون"};
+              static final String[] EMOJI = {"😀","😁","😂","🤣","😊","😍","😘","😎","🤔","😢","😭","😡","😱","😴","🙄","😉","🙂","🤗","😇","🥰","😋","😜","🤩","😏","😌","😔","😞","😟","😤","😳","🥺","😰",
+                  "🙏","👍","👎","👏","🙌","💪","👌","✌️","🤝","👋","🤲","🤷","❤️","💔","💕","💖","✨","🔥","⭐","🌙","☀️","🌹","🌸","🎉","🎁","🎂","🥳","📞","📱","💬","⏰","✅","❌","❓","❗","🏠","🚗","✈️","🕌","📿","☕","🍎","🍌","🍕","🍔"};
+
+              Prefs prefs;
+              Sounds sounds;
+              AccessibilityManager acc;
+              ClipboardManager cm;
+              LinearLayout root;
+              FrameLayout body;
+              boolean arabic = true;
+              int mode = 0;
+              boolean shift = false, caps = false;
+              long lastShift = 0;
+              KeyView shiftView;
+              final ArrayList<KeyView> letterViews = new ArrayList<KeyView>();
+              PopupWindow popup;
+              final StringBuilder word = new StringBuilder();
+
+              int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  prefs = new Prefs(this);
+                  sounds = new Sounds(this);
+                  arabic = prefs.arabic();
+                  acc = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+                  cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                  if (cm != null) {
+                      cm.addPrimaryClipChangedListener(new ClipboardManager.OnPrimaryClipChangedListener() {
+                          public void onPrimaryClipChanged() {
+                              try {
+                                  ClipData d = cm.getPrimaryClip();
+                                  if (d == null || d.getItemCount() == 0) return;
+                                  CharSequence t = d.getItemAt(0).coerceToText(KeyboardService.this);
+                                  if (t == null) return;
+                                  String s = t.toString().trim();
+                                  if (s.length() == 0 || s.length() > 2000) return;
+                                  prefs.addFront("clips", s.replace("\u0001", " "), 20);
+                              } catch (Exception e) { }
+                          }
+                      });
+                  }
+              }
+
+              @Override
+              public boolean onEvaluateFullscreenMode() { return false; }
+
+              @Override
+              public View onCreateInputView() {
+                  root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(Color.parseColor("#1b1f27"));
+                  root.setPadding(dp(3), dp(3), dp(3), dp(3));
+                  root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  root.addView(topBar(), new LinearLayout.LayoutParams(-1, dp(42)));
+                  body = new FrameLayout(this);
+                  root.addView(body, new LinearLayout.LayoutParams(-1, dp(318)));
+                  rebuild();
+                  return root;
+              }
+
+              @Override
+              public void onStartInputView(EditorInfo info, boolean restarting) {
+                  super.onStartInputView(info, restarting);
+                  dismissPopup();
+                  word.setLength(0);
+                  shift = false;
+                  caps = false;
+                  int cls = info.inputType & InputType.TYPE_MASK_CLASS;
+                  mode = (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) ? 1 : 0;
+                  if (body != null) rebuild();
+              }
+
+              @Override
+              public void onFinishInputView(boolean finishingInput) {
+                  super.onFinishInputView(finishingInput);
+                  dismissPopup();
+                  flushWord();
+              }
+
+              boolean touchExploration() {
+                  try { return acc != null && acc.isEnabled() && acc.isTouchExplorationEnabled(); } catch (Exception e) { return false; }
+              }
+
+              void announce(String s) {
+                  if (root != null) root.announceForAccessibility(s);
+              }
+
+              void feedback(View v) {
+                  int s = prefs.sound();
+                  if (s != 0) sounds.play(s, prefs.volume());
+                  feedbackSilent(v);
+              }
+
+              void feedbackSilent(View v) {
+                  if (prefs.haptic()) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+              }
+
+              // ---------- text output ----------
+              void commitKey(String s) {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  String t = s;
+                  if (!arabic && mode == 0 && shift && s.length() > 0 && Character.isLetter(s.charAt(0))) t = s.toUpperCase();
+                  ic.commitText(t, 1);
+                  track(t);
+                  if (shift && !caps) {
+                      shift = false;
+                      refreshShift();
+                  }
+              }
+
+              void insertText(String s) {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  ic.commitText(s, 1);
+                  flushWord();
+              }
+
+              void track(String t) {
+                  if (t.length() == 0) return;
+                  char c = t.charAt(0);
+                  if (Character.isLetterOrDigit(c) || Character.getType(c) == Character.NON_SPACING_MARK) word.append(t);
+                  else flushWord();
+              }
+
+              void flushWord() {
+                  if (word.length() > 0) {
+                      prefs.countWord(word.toString());
+                      word.setLength(0);
+                  }
+              }
+
+              void doBackspace() {
+                  sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                  if (word.length() > 0) word.setLength(word.length() - 1);
+              }
+
+              void doEnter() {
+                  flushWord();
+                  EditorInfo ei = getCurrentInputEditorInfo();
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ei != null && ic != null) {
+                      int a = ei.imeOptions & EditorInfo.IME_MASK_ACTION;
+                      boolean noAction = (ei.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+                      if (!noAction && a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                          ic.performEditorAction(a);
+                          return;
+                      }
+                  }
+                  sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+              }
+
+              void doShift() {
+                  long now = System.currentTimeMillis();
+                  if (now - lastShift < 450) {
+                      caps = true;
+                      shift = true;
+                  } else if (shift || caps) {
+                      shift = false;
+                      caps = false;
+                  } else {
+                      shift = true;
+                  }
+                  lastShift = now;
+                  refreshShift();
+                  announce(caps ? "كابس لوك مفعل" : (shift ? "حرف كبير لمرة واحدة" : "حروف صغيرة"));
+              }
+
+              void refreshShift() {
+                  for (KeyView v : letterViews) {
+                      String l = v.key.label;
+                      v.setText(shift ? l.toUpperCase() : l.toLowerCase());
+                  }
+                  if (shiftView != null) {
+                      shiftView.setText(caps ? "⇪" : "⇧");
+                      shiftView.setContentDescription(caps ? "شيفت، كابس لوك مفعل" : (shift ? "شيفت، مفعل" : "شيفت"));
+                  }
+              }
+
+              void switchLang() {
+                  arabic = !arabic;
+                  prefs.setArabic(arabic);
+                  mode = 0;
+                  shift = false;
+                  caps = false;
+                  rebuild();
+                  announce(arabic ? "اللغة عربي" : "English");
+              }
+
+              // ---------- keyboard building ----------
+              void rebuild() {
+                  dismissPopup();
+                  body.removeAllViews();
+                  body.addView(buildKeys(), new FrameLayout.LayoutParams(-1, -1));
+              }
+
+              String nameOf(String ch) {
+                  for (int i = 0; i < A_CH.length; i++) if (A_CH[i].equals(ch)) return A_NM[i];
+                  return ch;
+              }
+
+              Key letter(String ch) {
+                  Key k = new Key(ch, nameOf(ch), ch);
+                  if (arabic) {
+                      if (ch.equals("ا")) k.alts(new String[]{"أ", "إ", "آ", "ٱ"}, new String[]{"ألف بهمزة فوق", "ألف بهمزة تحت", "ألف مد", "ألف وصل"});
+                      else if (ch.equals("و")) k.alts(new String[]{"ؤ"}, new String[]{"همزة على واو"});
+                      else if (ch.equals("ي")) k.alts(new String[]{"ئ", "ى"}, new String[]{"همزة على ياء", "ألف مقصورة"});
+                      else if (ch.equals("ه")) k.alts(new String[]{"ة"}, new String[]{"تاء مربوطة"});
+                      else if (ch.equals("ل")) k.alts(new String[]{"لا"}, new String[]{"لام ألف"});
+                  } else {
+                      String[][] m = {{"a", "à", "á", "â", "ä"}, {"e", "é", "è", "ê", "ë"}, {"i", "í", "ï"}, {"o", "ó", "ö"}, {"u", "ú", "ü"}, {"c", "ç"}, {"n", "ñ"}, {"s", "ß"}};
+                      for (String[] r : m) {
+                          if (r[0].equals(ch)) {
+                              String[] a = new String[r.length - 1];
+                              System.arraycopy(r, 1, a, 0, a.length);
+                              k.alts(a, a);
+                          }
+                      }
+                  }
+                  return k;
+              }
+
+              Key digit(String d) {
+                  Key k = new Key(d, d, d);
+                  if (arabic) {
+                      String ai = "٠١٢٣٤٥٦٧٨٩";
+                      String a = ai.substring(Integer.parseInt(d), Integer.parseInt(d) + 1);
+                      k.alts(new String[]{a}, new String[]{"رقم عربي " + a});
+                  }
+                  return k;
+              }
+
+              Key sym(String s, String desc) { return new Key(s, desc, s); }
+
+              LinearLayout row(boolean rtl, float weight, List<Key> keys, int sp) {
+                  LinearLayout r = new LinearLayout(this);
+                  r.setOrientation(LinearLayout.HORIZONTAL);
+                  r.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+                  for (Key k : keys) {
+                      KeyView v = new KeyView(this, this, k, sp);
+                      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, k.weight);
+                      p.setMargins(dp(2), dp(2), dp(2), dp(2));
+                      r.addView(v, p);
+                      if (!k.special && !arabic && mode == 0 && k.commit != null && k.commit.length() == 1 && Character.isLetter(k.commit.charAt(0))) letterViews.add(v);
+                      if (k.desc != null && k.desc.startsWith("شيفت")) shiftView = v;
+                  }
+                  LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, 0, weight);
+                  r.setLayoutParams(rp);
+                  return r;
+              }
+
+              List<Key> keys(Key... ks) {
+                  ArrayList<Key> l = new ArrayList<Key>();
+                  for (Key k : ks) l.add(k);
+                  return l;
+              }
+
+              List<Key> letters(String chars, boolean eng) {
+                  ArrayList<Key> l = new ArrayList<Key>();
+                  for (int i = 0; i < chars.length(); i++) l.add(letter(chars.substring(i, i + 1)));
+                  return l;
+              }
+
+              View buildKeys() {
+                  LinearLayout col = new LinearLayout(this);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  letterViews.clear();
+                  shiftView = null;
+                  ArrayList<Key> nums = new ArrayList<Key>();
+                  String d = "1234567890";
+                  for (int i = 0; i < 10; i++) nums.add(digit(d.substring(i, i + 1)));
+                  col.addView(row(false, 1f, nums, 20));
+                  if (mode == 1) {
+                      String ai = "١٢٣٤٥٦٧٨٩٠";
+                      ArrayList<Key> r1 = new ArrayList<Key>();
+                      for (int i = 0; i < ai.length(); i++) r1.add(sym(ai.substring(i, i + 1), "رقم عربي " + ai.substring(i, i + 1)));
+                      col.addView(row(false, 1f, r1, 20));
+                      col.addView(row(false, 1f, keys(sym("@", "على"), sym("#", "هاشتاج"), sym("$", "دولار"), sym("%", "بالمية"), sym("&", "و تجارية"), sym("*", "نجمة"), sym("-", "شرطة"), sym("+", "زائد"), sym("(", "قوس مفتوح"), sym(")", "قوس مغلق")), 20));
+                      col.addView(row(false, 1f, keys(sym("!", "تعجب"), sym("\"", "علامة تنصيص"), sym("'", "فاصلة عليا"), sym(":", "نقطتين"), sym(";", "فاصلة منقوطة"), sym("/", "شرطة مائلة"), sym("?", "علامة استفهام"), sym("،", "فاصلة"), sym("؟", "علامة استفهام عربية"), sym("؛", "فاصلة منقوطة عربية")), 20));
+                      col.addView(row(false, 1f, keys(sym("_", "شرطة سفلية"), sym("=", "يساوي"), sym("<", "أصغر من"), sym(">", "أكبر من"), sym("[", "قوس مربع مفتوح"), sym("]", "قوس مربع مغلق"), sym("{", "قوس مجعد مفتوح"), sym("}", "قوس مجعد مغلق"), sym("«", "علامة اقتباس مفتوحة"), sym("»", "علامة اقتباس مغلقة"), sym("٪", "بالمية عربي")), 20));
+                      col.addView(row(false, 1f, keys(sym("~", "علامة التلدة"), sym("`", "علامة"), sym("^", "قبعة"), sym("\\", "شرطة مائلة عكسية"), sym("|", "خط عمودي"), sym("€", "يورو"), sym("£", "جنيه استرليني"), sym("₪", "شيكل"), sym("°", "درجة"), Key.act("⌫", "مسح", new Runnable() { public void run() { doBackspace(); } }).w(1.5f)), 20));
+                  } else if (arabic) {
+                      col.addView(row(true, 1f, letters("ضصثقفغعهخحج", false), 22));
+                      col.addView(row(true, 1f, letters("شسيبلاتنمكط", false), 22));
+                      ArrayList<Key> r3 = new ArrayList<Key>(letters("ظذدزروةى", false));
+                      Key bs = Key.act("⌫", "مسح", new Runnable() { public void run() { doBackspace(); } }).w(1.6f);
+                      bs.repeat = true;
+                      r3.add(bs);
+                      col.addView(row(true, 1f, r3, 22));
+                      ArrayList<Key> hm = new ArrayList<Key>();
+                      String[] hmc = {"أ", "إ", "آ", "ء", "ئ", "ؤ", "ى", "ة", "لا", "ـ"};
+                      for (String h : hmc) hm.add(letter(h));
+                      col.addView(row(true, 0.9f, hm, 22));
+                      ArrayList<Key> hk = new ArrayList<Key>();
+                      for (int i = 0; i < HK.length; i++) hk.add(new Key("\u25CC" + HK[i], HK_NM[i], HK[i]));
+                      col.addView(row(true, 0.9f, hk, 22));
+                  } else {
+                      col.addView(row(false, 1f, letters("qwertyuiop", true), 22));
+                      col.addView(row(false, 1f, letters("asdfghjkl", true), 22));
+                      ArrayList<Key> r3 = new ArrayList<Key>();
+                      r3.add(Key.act("⇧", "شيفت", new Runnable() { public void run() { doShift(); } }).w(1.5f));
+                      r3.addAll(letters("zxcvbnm", true));
+                      Key bs = Key.act("⌫", "مسح", new Runnable() { public void run() { doBackspace(); } }).w(1.5f);
+                      bs.repeat = true;
+                      r3.add(bs);
+                      col.addView(row(false, 1f, r3, 22));
+                  }
+                  if (mode == 1 || arabic) {
+                      // backspace on symbols page is in its own row; nothing else here
+                  }
+                  col.addView(bottomRow());
+                  refreshShift();
+                  return col;
+              }
+
+              View bottomRow() {
+                  ArrayList<Key> b = new ArrayList<Key>();
+                  b.add(Key.act(mode == 1 ? (arabic ? "أبج" : "ABC") : "123", mode == 1 ? "رجوع للحروف" : "أرقام ورموز", new Runnable() {
+                      public void run() {
+                          mode = mode == 1 ? 0 : 1;
+                          rebuild();
+                          announce(mode == 1 ? "الأرقام والرموز" : "الحروف");
+                      }
+                  }).w(1.4f));
+                  b.add(Key.act("😊", "الإيموجي", new Runnable() { public void run() { showEmoji(); } }));
+                  b.add(Key.act(arabic ? "EN" : "ع", arabic ? "تغيير اللغة إلى الإنجليزية" : "تغيير اللغة إلى العربية", new Runnable() { public void run() { switchLang(); } }));
+                  Key sp = new Key("مسافة", "مسافة", " ").w(3.6f);
+                  b.add(sp);
+                  Key dot = new Key(".", "نقطة", ".");
+                  if (arabic) dot.alts(new String[]{"،", "؟", "!", "؛", ",", "?"}, new String[]{"فاصلة", "علامة استفهام", "تعجب", "فاصلة منقوطة", "فاصلة إنجليزية", "استفهام إنجليزي"});
+                  else dot.alts(new String[]{",", "?", "!", ";", ":", "'", "\"", "-"}, new String[]{"فاصلة", "علامة استفهام", "تعجب", "فاصلة منقوطة", "نقطتين", "فاصلة عليا", "علامة تنصيص", "شرطة"});
+                  b.add(dot);
+                  b.add(Key.act("↵", "إدخال", new Runnable() { public void run() { doEnter(); } }).w(1.4f));
+                  return row(false, 1.05f, b, 18);
+              }
+
+              // ---------- top bar ----------
+              View topBar() {
+                  LinearLayout r = new LinearLayout(this);
+                  r.setOrientation(LinearLayout.HORIZONTAL);
+                  r.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  Key[] ks = {
+                      Key.act("الإعدادات", "الإعدادات", new Runnable() { public void run() { openSettings(); } }),
+                      Key.act("الحافظة", "الحافظة، آخر حاجات نسختها", new Runnable() { public void run() { showClipboard(); } }),
+                      Key.act("المفضلة", "المفضلة والكلمات الأكتر استخدام", new Runnable() { public void run() { showFavorites(); } }),
+                      Key.act("الصوت", "تغيير صوت الضغط", new Runnable() { public void run() { cycleSound(); } })
+                  };
+                  for (Key k : ks) {
+                      KeyView v = new KeyView(this, this, k, 15);
+                      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
+                      p.setMargins(dp(2), dp(2), dp(2), dp(3));
+                      r.addView(v, p);
+                  }
+                  return r;
+              }
+
+              void openSettings() {
+                  try {
+                      Intent i = new Intent(this, SettingsActivity.class);
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      startActivity(i);
+                  } catch (Exception e) { }
+              }
+
+              void cycleSound() {
+                  int s = (prefs.sound() + 1) % Sounds.NAMES.length;
+                  prefs.setSound(s);
+                  sounds.play(s, prefs.volume());
+                  announce("الصوت: " + Sounds.NAMES[s]);
+              }
+
+              // ---------- popups and panels ----------
+              void dismissPopup() {
+                  if (popup != null) {
+                      try { popup.dismiss(); } catch (Exception e) { }
+                      popup = null;
+                  }
+              }
+
+              void showAlternates(final View anchor, final Key k) {
+                  dismissPopup();
+                  try {
+                      LinearLayout ll = new LinearLayout(this);
+                      ll.setOrientation(LinearLayout.HORIZONTAL);
+                      ll.setBackgroundColor(Color.parseColor("#0d1016"));
+                      ll.setPadding(dp(4), dp(4), dp(4), dp(4));
+                      for (int i = 0; i < k.alts.length; i++) {
+                          final String a = k.alts[i];
+                          TextView tv = new TextView(this);
+                          String shown = (!arabic && shift) ? a.toUpperCase() : a;
+                          tv.setText(shown);
+                          tv.setTextSize(26);
+                          tv.setTextColor(Color.WHITE);
+                          tv.setGravity(Gravity.CENTER);
+                          tv.setPadding(dp(14), dp(10), dp(14), dp(10));
+                          tv.setBackground(KeyView.bg(true));
+                          tv.setContentDescription(k.altDescs != null && i < k.altDescs.length ? k.altDescs[i] : a);
+                          tv.setClickable(true);
+                          tv.setOnClickListener(new View.OnClickListener() {
+                              public void onClick(View v) {
+                                  feedback(v);
+                                  commitKey(a);
+                                  dismissPopup();
+                              }
+                          });
+                          LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+                          p.setMargins(dp(3), 0, dp(3), 0);
+                          ll.addView(tv, p);
+                      }
+                      popup = new PopupWindow(ll, -2, -2);
+                      popup.setOutsideTouchable(true);
+                      popup.setFocusable(false);
+                      ll.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+                      int[] loc = new int[2];
+                      anchor.getLocationOnScreen(loc);
+                      int x = Math.max(0, loc[0] + anchor.getWidth() / 2 - ll.getMeasuredWidth() / 2);
+                      int y = loc[1] - ll.getMeasuredHeight() - dp(6);
+                      popup.showAtLocation(anchor, Gravity.NO_GRAVITY, x, Math.max(0, y));
+                  } catch (Exception e) {
+                      popup = null;
+                  }
+              }
+
+              static class Item {
+                  String text, desc, longLabel;
+                  Runnable tap, longTap;
+                  Item(String t, String d, Runnable tap, String ll, Runnable lt) { text = t; desc = d; this.tap = tap; longLabel = ll; longTap = lt; }
+              }
+
+              TextView panelButton(final Item it, int sp, boolean special) {
+                  TextView tv = new TextView(this);
+                  tv.setText(it.text);
+                  tv.setTextSize(sp);
+                  tv.setTextColor(Color.WHITE);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(dp(10), dp(10), dp(10), dp(10));
+                  tv.setBackground(KeyView.bg(special));
+                  tv.setClickable(true);
+                  tv.setContentDescription(it.desc != null ? it.desc : it.text);
+                  tv.setOnClickListener(new View.OnClickListener() {
+                      public void onClick(View v) {
+                          feedback(v);
+                          if (it.tap != null) it.tap.run();
+                      }
+                  });
+                  if (it.longTap != null) {
+                      tv.setOnLongClickListener(new View.OnLongClickListener() {
+                          public boolean onLongClick(View v) {
+                              it.longTap.run();
+                              return true;
+                          }
+                      });
+                      final int ACT = 0x7f0f0100;
+                      tv.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                          @Override
+                          public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                              super.onInitializeAccessibilityNodeInfo(host, info);
+                              info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACT, it.longLabel));
+                          }
+
+                          @Override
+                          public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                              if (action == ACT) {
+                                  it.longTap.run();
+                                  return true;
+                              }
+                              return super.performAccessibilityAction(host, action, args);
+                          }
+                      });
+                  }
+                  return tv;
+              }
+
+              void showPanel(String title, List<Item> items, int perRow, int sp) {
+                  dismissPopup();
+                  body.removeAllViews();
+                  LinearLayout panel = new LinearLayout(this);
+                  panel.setOrientation(LinearLayout.VERTICAL);
+                  panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  LinearLayout head = new LinearLayout(this);
+                  head.setOrientation(LinearLayout.HORIZONTAL);
+                  head.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  TextView back = panelButton(new Item("رجوع", "رجوع للوحة المفاتيح", new Runnable() { public void run() { rebuild(); announce("لوحة المفاتيح"); } }, null, null), 18, true);
+                  LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+                  bp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                  head.addView(back, bp);
+                  TextView t = new TextView(this);
+                  t.setText(title);
+                  t.setTextColor(Color.WHITE);
+                  t.setTextSize(18);
+                  t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setGravity(Gravity.CENTER);
+                  t.setAccessibilityHeading(true);
+                  head.addView(t, new LinearLayout.LayoutParams(0, dp(46), 1.5f));
+                  panel.addView(head, new LinearLayout.LayoutParams(-1, dp(52)));
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout list = new LinearLayout(this);
+                  list.setOrientation(LinearLayout.VERTICAL);
+                  list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  if (items.isEmpty()) {
+                      TextView e = new TextView(this);
+                      e.setText("مفيش حاجة هنا لسه");
+                      e.setTextColor(Color.WHITE);
+                      e.setTextSize(18);
+                      e.setGravity(Gravity.CENTER);
+                      e.setPadding(dp(10), dp(30), dp(10), dp(30));
+                      list.addView(e);
+                  }
+                  LinearLayout cur = null;
+                  for (int i = 0; i < items.size(); i++) {
+                      if (perRow > 1) {
+                          if (i % perRow == 0) {
+                              cur = new LinearLayout(this);
+                              cur.setOrientation(LinearLayout.HORIZONTAL);
+                              cur.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                              list.addView(cur, new LinearLayout.LayoutParams(-1, dp(50)));
+                          }
+                          LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
+                          p.setMargins(dp(2), dp(2), dp(2), dp(2));
+                          cur.addView(panelButton(items.get(i), sp, false), p);
+                      } else {
+                          LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                          p.setMargins(dp(3), dp(3), dp(3), dp(3));
+                          TextView b = panelButton(items.get(i), sp, false);
+                          b.setMinHeight(dp(52));
+                          b.setMaxLines(2);
+                          list.addView(b, p);
+                      }
+                  }
+                  sv.addView(list, new ViewGroup.LayoutParams(-1, -2));
+                  panel.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+                  body.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+                  announce(title);
+              }
+
+              static String clip(String s, int n) { return s.length() > n ? s.substring(0, n) + "..." : s; }
+
+              void showEmoji() {
+                  ArrayList<Item> l = new ArrayList<Item>();
+                  for (final String e : EMOJI) {
+                      l.add(new Item(e, e, new Runnable() { public void run() { insertText(e); } }, null, null));
+                  }
+                  showPanel("الإيموجي", l, 8, 24);
+              }
+
+              void showClipboard() {
+                  ArrayList<Item> l = new ArrayList<Item>();
+                  for (final String c : prefs.list("clips")) {
+                      l.add(new Item(clip(c.replace("\n", " "), 70), clip(c, 200), new Runnable() { public void run() { insertText(c); } },
+                          "حفظ في المفضلة", new Runnable() {
+                              public void run() {
+                                  prefs.addFront("favs", c, 50);
+                                  announce("اتحفظ في المفضلة");
+                              }
+                          }));
+                  }
+                  if (!l.isEmpty()) {
+                      l.add(new Item("مسح كل الحافظة", "مسح كل الحافظة", new Runnable() {
+                          public void run() {
+                              prefs.clear("clips");
+                              showClipboard();
+                          }
+                      }, null, null));
+                  }
+                  showPanel("الحافظة. اضغط مرتين للصق. اضغط مطولا لحفظها في المفضلة", l, 1, 17);
+              }
+
+              void showFavorites() {
+                  ArrayList<Item> l = new ArrayList<Item>();
+                  for (final String f : prefs.list("favs")) {
+                      l.add(new Item(clip(f.replace("\n", " "), 70), "مفضلة: " + clip(f, 200), new Runnable() { public void run() { insertText(f); } },
+                          "حذف من المفضلة", new Runnable() {
+                              public void run() {
+                                  prefs.remove("favs", f);
+                                  showFavorites();
+                              }
+                          }));
+                  }
+                  for (final String w : prefs.topWords(15)) {
+                      l.add(new Item(w, "كلمة كتير بتستخدمها: " + w, new Runnable() { public void run() { insertText(w + " "); } }, null, null));
+                  }
+                  showPanel("المفضلة والكلمات الأكتر استخدام", l, 1, 18);
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/Prefs.java <<'EOF_X'
+          package eg.afefe.keyboard;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.Comparator;
+          import java.util.List;
+
+          public class Prefs {
+              static final String SEP = "\u0001";
+              static final String CNT = "\u0002";
+              final SharedPreferences p;
+
+              public Prefs(Context c) {
+                  p = c.getApplicationContext().getSharedPreferences("kb", Context.MODE_PRIVATE);
+              }
+
+              public int sound() { return p.getInt("sound", 1); }
+              public void setSound(int v) { p.edit().putInt("sound", v).apply(); }
+              public int volume() { return p.getInt("vol", 2); }
+              public void setVolume(int v) { p.edit().putInt("vol", v).apply(); }
+              public boolean haptic() { return p.getBoolean("haptic", true); }
+              public void setHaptic(boolean b) { p.edit().putBoolean("haptic", b).apply(); }
+              public boolean arabic() { return p.getBoolean("arabic", true); }
+              public void setArabic(boolean b) { p.edit().putBoolean("arabic", b).apply(); }
+
+              public List<String> list(String k) {
+                  String s = p.getString(k, "");
+                  ArrayList<String> r = new ArrayList<String>();
+                  if (s.length() > 0) {
+                      for (String x : s.split(SEP, -1)) if (x.length() > 0) r.add(x);
+                  }
+                  return r;
+              }
+
+              public void saveList(String k, List<String> l) {
+                  StringBuilder sb = new StringBuilder();
+                  for (int i = 0; i < l.size(); i++) {
+                      if (i > 0) sb.append(SEP);
+                      sb.append(l.get(i));
+                  }
+                  p.edit().putString(k, sb.toString()).apply();
+              }
+
+              public void addFront(String k, String v, int max) {
+                  List<String> l = list(k);
+                  l.remove(v);
+                  l.add(0, v);
+                  while (l.size() > max) l.remove(l.size() - 1);
+                  saveList(k, l);
+              }
+
+              public void remove(String k, String v) {
+                  List<String> l = list(k);
+                  l.remove(v);
+                  saveList(k, l);
+              }
+
+              public void clear(String k) { p.edit().remove(k).apply(); }
+
+              public void countWord(String w) {
+                  if (w == null || w.length() < 2) return;
+                  List<String> l = list("wc");
+                  boolean found = false;
+                  for (int i = 0; i < l.size(); i++) {
+                      String e = l.get(i);
+                      int ix = e.lastIndexOf(CNT);
+                      if (ix > 0 && e.substring(0, ix).equals(w)) {
+                          int n = 1;
+                          try { n = Integer.parseInt(e.substring(ix + 1)) + 1; } catch (Exception x) { }
+                          l.set(i, w + CNT + n);
+                          found = true;
+                          break;
+                      }
+                  }
+                  if (!found) l.add(w + CNT + 1);
+                  if (l.size() > 300) {
+                      Collections.sort(l, new Comparator<String>() {
+                          public int compare(String a, String b) { return cnt(b) - cnt(a); }
+                      });
+                      while (l.size() > 200) l.remove(l.size() - 1);
+                  }
+                  saveList("wc", l);
+              }
+
+              static int cnt(String e) {
+                  int ix = e.lastIndexOf(CNT);
+                  try { return Integer.parseInt(e.substring(ix + 1)); } catch (Exception x) { return 0; }
+              }
+
+              public List<String> topWords(int n) {
+                  List<String> l = list("wc");
+                  Collections.sort(l, new Comparator<String>() {
+                      public int compare(String a, String b) { return cnt(b) - cnt(a); }
+                  });
+                  ArrayList<String> r = new ArrayList<String>();
+                  for (String e : l) {
+                      if (r.size() >= n) break;
+                      int ix = e.lastIndexOf(CNT);
+                      if (ix > 0 && cnt(e) >= 2) r.add(e.substring(0, ix));
+                  }
+                  return r;
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/SettingsActivity.java <<'EOF_X'
+          package eg.afefe.keyboard;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.inputmethod.InputMethodInfo;
+          import android.view.inputmethod.InputMethodManager;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import java.util.List;
+
+          public class SettingsActivity extends Activity {
+              Prefs prefs;
+              Sounds sounds;
+              LinearLayout col;
+              TextView status;
+
+              int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  setTitle("لوحة مفاتيح عفيفي");
+                  prefs = new Prefs(this);
+                  sounds = new Sounds(this);
+                  build();
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  refreshStatus();
+              }
+
+              TextView text(String t, int sp, boolean bold) {
+                  TextView v = new TextView(this);
+                  v.setText(t);
+                  v.setTextSize(sp);
+                  v.setTextColor(Color.BLACK);
+                  if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+                  v.setGravity(Gravity.RIGHT);
+                  v.setPadding(0, dp(8), 0, dp(4));
+                  return v;
+              }
+
+              Button btn(String label, String desc, View.OnClickListener l) {
+                  Button x = new Button(this);
+                  x.setText(label);
+                  x.setTextSize(20);
+                  x.setAllCaps(false);
+                  x.setMinHeight(dp(64));
+                  if (desc != null) x.setContentDescription(desc);
+                  x.setOnClickListener(l);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, dp(6), 0, dp(6));
+                  x.setLayoutParams(p);
+                  return x;
+              }
+
+              void say(String s) {
+                  status.announceForAccessibility(s);
+              }
+
+              void build() {
+                  ScrollView sv = new ScrollView(this);
+                  col = new LinearLayout(this);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  col.setPadding(dp(16), dp(16), dp(16), dp(16));
+                  sv.addView(col);
+                  setContentView(sv);
+                  fill();
+              }
+
+              void fill() {
+                  col.removeAllViews();
+                  TextView h = text("لوحة مفاتيح عفيفي", 28, true);
+                  h.setAccessibilityHeading(true);
+                  col.addView(h);
+                  status = text("", 20, false);
+                  status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                  col.addView(status);
+                  refreshStatus();
+
+                  TextView h1 = text("التفعيل", 24, true);
+                  h1.setAccessibilityHeading(true);
+                  col.addView(h1);
+                  col.addView(btn("الخطوة 1: فعّل لوحة المفاتيح", "الخطوة الأولى، فتح قائمة لوحات المفاتيح وتفعيل لوحة عفيفي", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); } catch (Exception e) { say("مش قادر أفتح الإعدادات"); }
+                      }
+                  }));
+                  col.addView(btn("الخطوة 2: اختار لوحة عفيفي للكتابة", "الخطوة التانية، اختيار لوحة المفاتيح الحالية", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          InputMethodManager m = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                          if (m != null) m.showInputMethodPicker();
+                      }
+                  }));
+                  EditText t = new EditText(this);
+                  t.setHint("اكتب هنا للتجربة");
+                  t.setTextSize(22);
+                  t.setMinHeight(dp(64));
+                  col.addView(t);
+
+                  TextView h2 = text("صوت الضغط", 24, true);
+                  h2.setAccessibilityHeading(true);
+                  col.addView(h2);
+                  for (int i = 0; i < Sounds.NAMES.length; i++) {
+                      final int s = i;
+                      boolean sel = prefs.sound() == i;
+                      col.addView(btn((sel ? "✔ " : "") + Sounds.NAMES[i], Sounds.NAMES[i] + (sel ? "، مختار" : ""), new View.OnClickListener() {
+                          public void onClick(View v) {
+                              prefs.setSound(s);
+                              sounds.play(s, prefs.volume());
+                              fill();
+                              say("اتختار: " + Sounds.NAMES[s]);
+                          }
+                      }));
+                  }
+                  final String[] vn = {"", "واطي", "متوسط", "عالي"};
+                  col.addView(btn("مستوى الصوت: " + vn[prefs.volume()] + ". اضغط للتغيير", "مستوى صوت الضغط " + vn[prefs.volume()] + ". اضغط للتغيير", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          int n = prefs.volume() % 3 + 1;
+                          prefs.setVolume(n);
+                          sounds.play(prefs.sound(), n);
+                          fill();
+                          say("مستوى الصوت " + vn[n]);
+                      }
+                  }));
+                  col.addView(btn("الاهتزاز: " + (prefs.haptic() ? "شغال" : "مقفول") + ". اضغط للتغيير", "الاهتزاز " + (prefs.haptic() ? "شغال" : "مقفول") + ". اضغط للتغيير", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          prefs.setHaptic(!prefs.haptic());
+                          fill();
+                          say("الاهتزاز " + (prefs.haptic() ? "شغال" : "مقفول"));
+                      }
+                  }));
+
+                  TextView h3 = text("المفضلة", 24, true);
+                  h3.setAccessibilityHeading(true);
+                  col.addView(h3);
+                  final EditText fav = new EditText(this);
+                  fav.setHint("اكتب جملة أو كلمة تحفظها");
+                  fav.setTextSize(20);
+                  fav.setMinHeight(dp(64));
+                  col.addView(fav);
+                  col.addView(btn("إضافة للمفضلة", null, new View.OnClickListener() {
+                      public void onClick(View v) {
+                          String s = fav.getText().toString().trim();
+                          if (s.length() == 0) { say("اكتب حاجة الأول"); return; }
+                          prefs.addFront("favs", s, 50);
+                          fill();
+                          say("اتحفظ في المفضلة");
+                      }
+                  }));
+                  for (final String f : prefs.list("favs")) {
+                      String shown = f.length() > 50 ? f.substring(0, 50) + "..." : f;
+                      col.addView(btn("حذف: " + shown, "حذف من المفضلة: " + shown, new View.OnClickListener() {
+                          public void onClick(View v) {
+                              prefs.remove("favs", f);
+                              fill();
+                              say("اتحذف");
+                          }
+                      }));
+                  }
+                  col.addView(btn("مسح الحافظة المحفوظة", null, new View.OnClickListener() {
+                      public void onClick(View v) {
+                          prefs.clear("clips");
+                          say("اتمسحت الحافظة");
+                      }
+                  }));
+                  col.addView(btn("مسح الكلمات الأكتر استخدام", null, new View.OnClickListener() {
+                      public void onClick(View v) {
+                          prefs.clear("wc");
+                          say("اتمسحت الكلمات");
+                      }
+                  }));
+                  col.addView(text("اللوحة دي مش بتبعت أي حاجة على الإنترنت، ومفيش لها إذن إنترنت أصلا. اللي بتكتبه والحافظة بيفضلوا على تليفونك بس.", 18, false));
+              }
+
+              void refreshStatus() {
+                  if (status == null) return;
+                  boolean enabled = false;
+                  boolean selected = false;
+                  try {
+                      InputMethodManager m = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                      List<InputMethodInfo> l = m.getEnabledInputMethodList();
+                      for (InputMethodInfo i : l) if (i.getPackageName().equals(getPackageName())) enabled = true;
+                      String d = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+                      selected = d != null && d.startsWith(getPackageName() + "/");
+                  } catch (Exception e) { }
+                  status.setText("التفعيل: " + (enabled ? "تمام" : "لسه") + ". الاختيار: " + (selected ? "تمام، اللوحة دي هي المستخدمة" : "لسه"));
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/Sounds.java <<'EOF_X'
+          package eg.afefe.keyboard;
+
+          import android.content.Context;
+          import android.media.AudioAttributes;
+          import android.media.AudioManager;
+          import android.media.SoundPool;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.nio.ByteBuffer;
+          import java.nio.ByteOrder;
+          import java.util.Random;
+
+          public class Sounds {
+              public static final String[] NAMES = {
+                  "بدون صوت", "قطرة ماء", "نقرة خشب", "نقرة ناعمة", "نقرة ميكانيكية", "نغمة هادية", "صوت النظام"
+              };
+              static final int SR = 22050;
+              SoundPool pool;
+              int[] ids = new int[7];
+              AudioManager am;
+
+              public Sounds(Context c) {
+                  am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+                  try {
+                      AudioAttributes aa = new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+                      pool = new SoundPool.Builder().setMaxStreams(4).setAudioAttributes(aa).build();
+                      for (int i = 1; i <= 5; i++) {
+                          File f = new File(c.getCacheDir(), "k" + i + ".wav");
+                          if (!f.exists() || f.length() < 100) write(f, gen(i));
+                          ids[i] = pool.load(f.getPath(), 1);
+                      }
+                  } catch (Exception e) {
+                      pool = null;
+                  }
+              }
+
+              public void play(int s, int vol) {
+                  if (s <= 0) return;
+                  float v = vol <= 1 ? 0.3f : (vol == 2 ? 0.6f : 1.0f);
+                  try {
+                      if (s == 6) {
+                          if (am != null) am.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, v);
+                          return;
+                      }
+                      if (pool != null && ids[s] != 0) pool.play(ids[s], v, v, 1, 0, 1.0f);
+                  } catch (Exception e) { }
+              }
+
+              static short[] gen(int kind) {
+                  int ms = kind == 1 ? 70 : (kind == 2 ? 45 : (kind == 3 ? 40 : (kind == 4 ? 35 : 110)));
+                  int n = SR * ms / 1000;
+                  short[] d = new short[n];
+                  Random rnd = new Random(7);
+                  double phase = 0;
+                  for (int i = 0; i < n; i++) {
+                      double t = i / (double) SR;
+                      double x = 0;
+                      if (kind == 1) {
+                          double f = 700 + 700 * Math.exp(-t * 70);
+                          phase += 2 * Math.PI * f / SR;
+                          x = Math.sin(phase) * Math.exp(-t * 55) * 0.8;
+                      } else if (kind == 2) {
+                          x = Math.sin(2 * Math.PI * 360 * t) * Math.exp(-t * 85) * 0.8
+                              + (rnd.nextDouble() * 2 - 1) * Math.exp(-t * 320) * 0.35;
+                      } else if (kind == 3) {
+                          double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+                          x = Math.sin(2 * Math.PI * 640 * t) * w * 0.7;
+                      } else if (kind == 4) {
+                          x = (rnd.nextDouble() * 2 - 1) * Math.exp(-t * 420) * 0.6
+                              + Math.sin(2 * Math.PI * 2100 * t) * Math.exp(-t * 260) * 0.5;
+                      } else {
+                          double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+                          x = (Math.sin(2 * Math.PI * 523 * t) + 0.3 * Math.sin(2 * Math.PI * 1046 * t)) * w * 0.55;
+                      }
+                      if (x > 1) x = 1;
+                      if (x < -1) x = -1;
+                      d[i] = (short) (x * 30000);
+                  }
+                  return d;
+              }
+
+              static void write(File f, short[] d) throws Exception {
+                  ByteBuffer b = ByteBuffer.allocate(44 + d.length * 2).order(ByteOrder.LITTLE_ENDIAN);
+                  b.put("RIFF".getBytes());
+                  b.putInt(36 + d.length * 2);
+                  b.put("WAVE".getBytes());
+                  b.put("fmt ".getBytes());
+                  b.putInt(16);
+                  b.putShort((short) 1);
+                  b.putShort((short) 1);
+                  b.putInt(SR);
+                  b.putInt(SR * 2);
+                  b.putShort((short) 2);
+                  b.putShort((short) 16);
+                  b.put("data".getBytes());
+                  b.putInt(d.length * 2);
+                  for (short s : d) b.putShort(s);
+                  FileOutputStream o = new FileOutputStream(f);
+                  o.write(b.array());
+                  o.close();
+              }
+          }
+          EOF_X
+          cat > /tmp/mkicon.py <<'EOF_X'
+          import zlib,struct
+          def png(w,h,px):
+              raw=b''.join(b'\x00'+bytes(sum(([*px(x,y)] for x in range(w)),[])) for y in range(h))
+              def ch(t,d): 
+                  c=struct.pack('>I',len(d))+t+d
+                  return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+              return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b'')
+          def px(x,y):
+              bg=(11,61,145)
+              s=192
+              m=22; kw=24; gap=6
+              # three rows of keys
+              for r,(n,top) in enumerate([(5,40),(5,80),(3,120)]):
+                  if top<=y<top+30:
+                      left=m+(5-n)*(kw+gap)//2
+                      for i in range(n):
+                          x0=left+i*(kw+gap)
+                          if x0<=x<x0+kw: return (240,244,255)
+              if 150<=y<170 and 50<=x<142: return (240,244,255)
+              return bg
+          open('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png','wb').write(png(192,192,px))
+          open('app/src/main/res/mipmap-xhdpi/ic_launcher.png','wb').write(png(192,192,px))
+          EOF_X
+          python3 /tmp/mkicon.py
+          ls -l app/src/main/res/mipmap-xxxhdpi
+      - name: build
+        run: |
+          (gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1; echo EXIT=$? >> build.log) || true
+          tail -60 build.log
+      - name: publish apk
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p keyboard
+          tail -120 build.log > keyboard/build-log.txt
+          cat > keyboard/index.html <<'EOF_P'
+          <!doctype html>
+          <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة مفاتيح عفيفي</title>
+          <style>body{font-family:sans-serif;font-size:24px;padding:16px;background:#fff8e8;line-height:1.6}a.b{display:block;background:#0b3d91;color:#fff;font-size:34px;font-weight:bold;text-align:center;padding:44px 10px;border-radius:16px;text-decoration:none;margin:20px 0}h2{font-size:28px;background:#0b3d91;color:#fff;padding:8px;border-radius:10px}li{margin:12px 0}</style></head>
+          <body><h1>لوحة مفاتيح عفيفي</h1>
+          <a class="b" id="dl" href="keyboard.apk" download="keyboard.apk">تحميل لوحة المفاتيح</a>
+          <h2>خطوات التثبيت والتفعيل</h2>
+          <ol>
+          <li>اضغط تحميل لوحة المفاتيح، واستنى لما التحميل يخلص.</li>
+          <li>افتح الملف من إشعار التحميل، أو من تطبيق الملفات ثم التنزيلات، واضغط تثبيت.</li>
+          <li>لو ظهرت رسالة إن التطبيق غير موثق أو فيه خطر: اضغط تفاصيل أو المزيد، ثم تثبيت على أي حال أو متابعة التثبيت. ولو طلب السماح بالتثبيت من المتصفح أو من الملفات، اسمح.</li>
+          <li>افتح تطبيق لوحة مفاتيح عفيفي من الشاشة الرئيسية. فيه زرارين: الخطوة 1 والخطوة 2.</li>
+          <li>اضغط الخطوة 1. هتفتح قائمة لوحات المفاتيح. فعّل لوحة عفيفي، واقبل رسالة التحذير.</li>
+          <li>ارجع للتطبيق واضغط الخطوة 2، واختار لوحة عفيفي.</li>
+          <li>جرب الكتابة في الخانة اللي في آخر الصفحة.</li>
+          </ol>
+          <p>لو الخطوة 1 مفتحتش القائمة: الإعدادات، ثم النظام، ثم اللغة والإدخال، ثم لوحة المفاتيح على الشاشة، وفعّل لوحة عفيفي.</p>
+          <p>اللوحة مفيهاش إذن إنترنت، واللي بتكتبه بيفضل على تليفونك.</p>
+          </body></html>
+          EOF_P
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard.apk
+            BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --verbose keyboard/keyboard.apk | head -4; ls -l keyboard/keyboard.apk; sha256sum keyboard/keyboard.apk) > keyboard/build-info.txt 2>&1 || true
+          fi
+          git add keyboard
+          git commit -m "Publish keyboard apk and build log" || echo nothing
+          git pull --rebase
+          git push
+          test -f keyboard/keyboard.apk
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          cat > emukb.py <<'EOF_E'
+          import subprocess, time, re, sys
+          import xml.etree.ElementTree as ET
+          def sh(*a):
+              return subprocess.run(['adb']+list(a), capture_output=True, text=True).stdout
+          def dump():
+              sh('shell','uiautomator','dump','/sdcard/u.xml')
+              x = sh('exec-out','cat','/sdcard/u.xml')
+              try:
+                  return ET.fromstring(x)
+              except Exception as e:
+                  print('DUMPFAIL', e)
+                  return None
+          def nodes(root):
+              out = []
+              if root is None: return out
+              for n in root.iter('node'):
+                  b = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds',''))
+                  if not b: continue
+                  x1,y1,x2,y2 = [int(v) for v in b.groups()]
+                  out.append((n.get('content-desc',''), n.get('text',''), n.get('class',''), (x1+x2)//2, (y1+y2)//2))
+              return out
+          def find(root, desc=None, cls=None):
+              for d,t,c,x,y in nodes(root):
+                  if desc is not None and d == desc: return (x,y)
+                  if cls is not None and c == cls: return (x,y)
+              return None
+          def tap(root, desc=None, cls=None):
+              p = find(root, desc, cls)
+              print('TAP', desc or cls, p)
+              if p: sh('shell','input','tap',str(p[0]),str(p[1])); time.sleep(1.2)
+              return p
+          def longpress(root, desc):
+              p = find(root, desc)
+              print('LONG', desc, p)
+              if p: sh('shell','input','swipe',str(p[0]),str(p[1]),str(p[0]),str(p[1]),'900'); time.sleep(1.2)
+              return p
+          def edit_text(root):
+              for d,t,c,x,y in nodes(root):
+                  if c == 'android.widget.EditText' and 'تجربة' not in t and t != '': return t
+              return None
+          def shot(name):
+              with open(name,'wb') as f:
+                  f.write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+
+          time.sleep(5)
+          r = dump()
+          print('ALLDESC0', [d for d,t,c,x,y in nodes(r) if d][:12])
+          tap(r, cls='android.widget.EditText')
+          time.sleep(4)
+          r = dump()
+          descs = [d for d,t,c,x,y in nodes(r) if d]
+          print('KEYS_VISIBLE', len(descs))
+          print('DESCS', descs)
+          shot('emu-kb-1.png')
+          for dsc in ['ضاد','صاد','ألف بهمزة فوق','فتحة','ألف مد','همزة']:
+              r = dump(); tap(r, desc=dsc)
+          r = dump()
+          print('TEXT_AFTER_AR', repr(edit_text(r)))
+          longpress(r, 'ألف')
+          r = dump()
+          print('POPUP_HAS_WASL', find(r, desc='ألف وصل'))
+          shot('emu-kb-2.png')
+          tap(r, desc='ألف وصل')
+          r = dump()
+          print('TEXT_AFTER_LONG', repr(edit_text(r)))
+          tap(r, desc='تغيير اللغة إلى الإنجليزية')
+          r = dump()
+          for dsc in ['q','w']:
+              tap(r, desc=dsc); r = dump()
+          tap(r, desc='شيفت'); r = dump()
+          tap(r, desc='e'); r = dump()
+          print('TEXT_AFTER_EN', repr(edit_text(r)))
+          shot('emu-kb-3.png')
+          tap(r, desc='مسح'); r = dump()
+          print('TEXT_AFTER_BS', repr(edit_text(r)))
+          tap(r, desc='أرقام ورموز'); r = dump()
+          print('SYMBOLS_DESCS', [d for d,t,c,x,y in nodes(r) if d][:30])
+          tap(r, desc='رجوع للحروف'); r = dump()
+          tap(r, desc='الإيموجي'); r = dump()
+          print('EMOJI_COUNT', len([d for d,t,c,x,y in nodes(r) if d and len(d)<=3]))
+          shot('emu-kb-4.png')
+          tap(r, desc='رجوع للوحة المفاتيح'); r = dump()
+          tap(r, desc='الحافظة، آخر حاجات نسختها'); r = dump()
+          print('CLIP_PANEL', [d for d,t,c,x,y in nodes(r) if d][:8])
+          tap(r, desc='رجوع للوحة المفاتيح'); r = dump()
+          print('BACK_TO_KEYS', find(r, desc='ضاد'))
+          EOF_E
+          cat > emukb.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          for i in $(seq 1 40); do c=$(curl -s -o /dev/null -w '%{http_code}' https://telefony-afefe.github.io/keyboard/keyboard.apk); echo try $i $c; [ "$c" = 200 ] && break; sleep 15; done
+          curl -sIL https://telefony-afefe.github.io/keyboard/keyboard.apk | head -12
+          curl -sL -o dl.apk https://telefony-afefe.github.io/keyboard/keyboard.apk
+          ls -l dl.apk
+          cmp dl.apk keyboard/keyboard.apk && echo DOWNLOAD_MATCHES_REPO
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb install -r dl.apk
+          adb shell pm list packages | grep eg.afefe.keyboard
+          adb shell ime enable eg.afefe.keyboard/.KeyboardService
+          adb shell ime set eg.afefe.keyboard/.KeyboardService
+          adb shell ime list -s
+          adb shell am start -n eg.afefe.keyboard/.SettingsActivity
+          python3 emukb.py
+          adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard" | tail -40
+          EOF_E
+      - name: emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emukb.sh > emukb-out.txt 2>&1
+      - name: publish emulator log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p keyboard/emu
+          cp emukb-out.txt keyboard/emu/emukb-log.txt || echo "no log" > keyboard/emu/emukb-log.txt
+          cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
+          git add keyboard/emu
+          git commit -m "Keyboard emulator log" || echo nothing
+          git pull --rebase
+          git push
