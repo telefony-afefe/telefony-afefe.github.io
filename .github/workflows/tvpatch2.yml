@@ -1,0 +1,34 @@
+name: patch-tv-notes
+on:
+  push:
+    paths:
+      - '.github/workflows/tvpatch2.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: patch
+        run: |
+          cat > patch2.py <<'EOF_P'
+          p='tv/index.html'
+          s=open(p,encoding='utf-8').read()
+          if 'مش موجودين: مفيش لهم بث' in s:
+              print('already'); raise SystemExit
+          a='1. قناة المجد والقرآن الكريم والقنوات الدينية'
+          b='مفيش بث مباشر مباشر لقناة المجد للقرآن ولا لباقي قنوات شبكة المجد، بتبثها على يوتيوب بس.'
+          assert a in s and b in s
+          s=s.replace(a,'1. القرآن الكريم والقنوات الدينية')
+          s=s.replace(b,'قناة المجد للقرآن الكريم وقناة المجد الدينية مش موجودين هنا: مفيش لهم بث مباشر قانوني غير على يوتيوب، ومش هنحط رابط مش مضمون. مش موجودين هنا: مفيش لهم بث مباشر قانوني غير على يوتيوب.' if False else 'قناة المجد للقرآن الكريم وقناة المجد الدينية مش موجودين هنا: مفيش لهم بث مباشر قانوني غير على يوتيوب، ومش هنحط رابط مش مضمون.')
+          open(p,'w',encoding='utf-8').write(s);print('patched2')
+          EOF_P
+          python3 patch2.py
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add tv/index.html
+          git commit -m "TV: Al Majd note" || echo nothing
+          git pull --rebase
+          git push
