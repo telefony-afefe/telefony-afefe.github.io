@@ -1,0 +1,234 @@
+name: build-media-apks
+on:
+  push:
+    paths:
+      - '.github/workflows/apps2.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: patch pages
+        run: |
+          cat > patch.py <<'EOF_P'
+            import re
+            BTN='<a id="dl" href="%s" download style="display:block;background:#0b7a3b;color:#fff;text-align:center;font-size:30px;font-weight:bold;padding:40px 12px;margin:10px 0;border-radius:16px;text-decoration:none;border:4px solid #075a2b">%s</a><script>if(navigator.userAgent.indexOf("TelefonyApp")>-1){document.write("<style>#dl,#install,#inchrome,#installhelp{display:none!important}</style>")}</script>'
+            for path,apk,label in [("tv/index.html","/tv/tv.apk","تحميل تطبيق التليفزيون"),("radio/index.html","/radio/radio.apk","تحميل تطبيق الراديو")]:
+                s=open(path,encoding="utf-8").read()
+                if 'id="dl"' in s: print("already",path); continue
+                s=s.replace("<main>","<main>\n"+BTN%(apk,label),1)
+                open(path,"w",encoding="utf-8").write(s); print("patched",path)
+          EOF_P
+          python3 patch.py
+      - name: write radio project
+        run: |
+          cat > settings.gradle <<'EOF_X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'radioapp'
+          include ':app'
+          EOF_X
+          cat > build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_X
+          cat > gradle.properties <<'EOF_X'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/radio app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-xhdpi
+          cp radio-192.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp radio-192.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          cat > app/build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'eg.afefe.radio'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'eg.afefe.radio'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF_X
+          cat > app/src/main/AndroidManifest.xml <<'EOF_X'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="راديو"
+                  android:icon="@mipmap/ic_launcher"
+                  android:allowBackup="false"
+                  android:usesCleartextTraffic="false"
+                  android:supportsRtl="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|layoutDirection">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_X
+          cat > app/src/main/java/eg/afefe/radio/MainActivity.java <<'EOF_X'
+            package eg.afefe.radio;
+
+            import android.app.Activity;
+            import android.content.Intent;
+            import android.net.Uri;
+            import android.os.Bundle;
+            import android.webkit.WebChromeClient;
+            import android.webkit.WebResourceError;
+            import android.webkit.WebResourceRequest;
+            import android.webkit.WebSettings;
+            import android.webkit.WebView;
+            import android.webkit.WebViewClient;
+
+            public class MainActivity extends Activity {
+                static final String HOME = "https://telefony-afefe.github.io/radio/";
+                static final String HOST = "telefony-afefe.github.io";
+                WebView web;
+
+                @Override
+                protected void onCreate(Bundle s) {
+                    super.onCreate(s);
+                    setTitle("راديو");
+                    web = new WebView(this);
+                    setContentView(web);
+                    WebSettings st = web.getSettings();
+                    st.setJavaScriptEnabled(true);
+                    st.setDomStorageEnabled(true);
+                    st.setMediaPlaybackRequiresUserGesture(false);
+                    st.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                    st.setUserAgentString(st.getUserAgentString() + " TelefonyApp");
+                    web.setWebChromeClient(new WebChromeClient());
+                    web.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                            Uri u = r.getUrl();
+                            if (HOST.equals(u.getHost())) return false;
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                            return true;
+                        }
+
+                        @Override
+                        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                            if (!r.isForMainFrame()) return;
+                            String h = "<html lang='ar' dir='rtl'><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+                                    + "<body style='font-size:26px;padding:20px;font-family:sans-serif'>"
+                                    + "<h1>مفيش إنترنت</h1><p>الراديو محتاج إنترنت عشان يشتغل. اتأكد إن النت شغال.</p>"
+                                    + "<a href='" + HOME + "' style='display:block;background:#0b3d91;color:#fff;text-align:center;padding:36px;border-radius:14px;text-decoration:none;font-weight:bold'>إعادة المحاولة</a>"
+                                    + "</body></html>";
+                            v.loadDataWithBaseURL(HOME, h, "text/html", "utf-8", null);
+                        }
+                    });
+                    if (s != null) web.restoreState(s); else web.loadUrl(HOME);
+                }
+
+                @Override
+                protected void onSaveInstanceState(Bundle o) {
+                    super.onSaveInstanceState(o);
+                    web.saveState(o);
+                }
+
+                @Override
+                public void onBackPressed() {
+                    if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+                }
+            }
+          EOF_X
+      - name: build
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: publish
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk radio/radio.apk
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging radio/radio.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --verbose radio/radio.apk | head -5; ls -l radio/radio.apk; sha256sum radio/radio.apk) > radio/radio-build-info.txt 2>&1 || true
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add radio tv
+          git commit -m "Radio apk and download links" || echo nothing
+          git pull --rebase
+          git push
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          cat > emu2.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          for i in $(seq 1 50); do
+            a=$(curl -s https://telefony-afefe.github.io/tv/ | grep -c 'id="dl"'); b=$(curl -s https://telefony-afefe.github.io/radio/ | grep -c 'id="dl"'); c=$(curl -s -o /dev/null -w '%{http_code}' https://telefony-afefe.github.io/radio/radio.apk)
+            echo try $i tvpage=$a radiopage=$b apk=$c
+            [ "$a" = 1 ] && [ "$b" = 1 ] && [ "$c" = 200 ] && break; sleep 20
+          done
+          curl -sL -o tv_dl.apk https://telefony-afefe.github.io/tv/tv.apk
+          curl -sL -o radio_dl.apk https://telefony-afefe.github.io/radio/radio.apk
+          ls -l tv_dl.apk radio_dl.apk
+          cmp tv_dl.apk tv/tv.apk && echo TV_DOWNLOAD_MATCHES_REPO
+          cmp radio_dl.apk radio/radio.apk && echo RADIO_DOWNLOAD_MATCHES_REPO
+          adb install -r tv_dl.apk
+          adb install -r radio_dl.apk
+          adb shell pm list packages | grep eg.afefe
+          adb shell wm size
+          SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
+          for APP in tv radio; do
+            adb shell am force-stop eg.afefe.tv; adb shell am force-stop eg.afefe.radio
+            adb shell am start -n eg.afefe.$APP/.MainActivity
+            sleep 25
+            adb exec-out screencap -p > emu-$APP-1.png
+            for Y in 30 40 50; do
+              adb shell input tap $((W/2)) $((H*Y/100)); sleep 12
+              adb exec-out screencap -p > emu-$APP-tap$Y.png
+              echo "== $APP tap $Y"; adb shell dumpsys audio | grep -iE "AudioPlaybackConfiguration|state:started|usage=USAGE_MEDIA" | head -5
+              adb shell dumpsys media_session | grep -iE "state=PlaybackState|active=" | head -4
+            done
+            adb logcat -d | grep -iE "chromium.*(ERR|error|net::)|AndroidRuntime|FATAL" | tail -10
+            adb logcat -c
+          done
+          EOF_E
+      - name: emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emu2.sh > emu2-out.txt 2>&1
+      - name: publish emulator log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p apps-emu
+          cp emu2-out.txt apps-emu/emu2-log.txt || echo "no log" > apps-emu/emu2-log.txt
+          cp emu-*.png apps-emu/ 2>/dev/null || true
+          git add apps-emu
+          git commit -m "media apps emulator log" || echo nothing
+          git pull --rebase
+          git push
