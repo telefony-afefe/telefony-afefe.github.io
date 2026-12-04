@@ -41,15 +41,14 @@ video{width:100%;max-height:38vh;background:#000;border-radius:12px;margin:8px 0
 <script>
 var ready=false;
 function loadHls(){
-  return fetch('hls-a.txt',{cache:'force-cache'}).then(function(r){return r.text()}).then(function(a){
-    return fetch('hls-b.txt',{cache:'force-cache'}).then(function(r){return r.text()}).then(function(b){
-      var s=document.createElement('script');
-      s.src=URL.createObjectURL(new Blob([a+b],{type:'text/javascript'}));
-      document.head.appendChild(s);
-      s.onload=function(){ready=true};
-      s.onerror=function(){ready=false};
-    });
-  }).catch(function(){ready=false});
+  return Promise.all([
+    fetch('hls-a.txt',{cache:'force-cache'}).then(function(r){return r.text()}),
+    fetch('hls-b.txt',{cache:'force-cache'}).then(function(r){return r.text()})
+  ]).then(function(p){
+    var t=p[0].replace(/[\r\n]+$/,'')+p[1];
+    try{(0,eval)(t);ready=!!window.Hls;if(!ready)window.__hlsErr='no-Hls-after-eval'}
+    catch(e){ready=false;window.__hlsErr='eval:'+e.message}
+  }).catch(function(e){ready=false;window.__hlsErr='fetch:'+e.message});
 }
 var hlsP=loadHls();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}
