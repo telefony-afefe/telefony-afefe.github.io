@@ -35,7 +35,7 @@ nav button{min-height:64px;font-size:22px}
 <body>
 <header><h1>تلفزيون</h1></header>
 <main>
-<button type="button" id="install">تثبيت التطبيق. اضغط هنا</button>
+<button type="button" id="install">ثبّت التطبيق</button>
 <button type="button" id="inchrome" hidden>افتح الصفحة في كروم عشان تتثبت</button>
 <p id="installhelp" class="note"></p>
 <p id="status" role="status" aria-live="assertive"></p>
@@ -52,6 +52,7 @@ nav button{min-height:64px;font-size:22px}
 
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/tv/sw.js',{scope:'/tv/'}).catch(function(){})}
 
+var inOther=window.matchMedia('(display-mode: standalone)').matches&&location.search.indexOf('source=app')<0;
 var installBtn=document.getElementById('install');
 var deferred=null;
 var help=document.getElementById('installhelp'),chromeBtn=document.getElementById('inchrome');
@@ -65,13 +66,15 @@ function advice(){
 }
 chromeBtn.onclick=function(){sayInstall('بفتح كروم');location.href=chromeUrl};
 function checkInstall(){
+ if(inOther){help.textContent='الصفحة دي مفتوحة جوه تطبيق تاني. اقفل التطبيق وافتح الرابط من كروم';return}
  if(deferred||window.matchMedia('(display-mode: standalone)').matches)return;
  if(inApp||notChrome){chromeBtn.hidden=false}
  help.textContent=advice();sayInstall(advice());
 }
+if(inOther){help.textContent='الصفحة دي مفتوحة جوه تطبيق تاني، مش جوه تطبيق '+document.title+'. افتح الرابط من كروم عشان تتثبت';sayInstall(help.textContent)}
 setTimeout(function(){if(!deferred&&!window.matchMedia('(display-mode: standalone)').matches){if(inApp||notChrome)chromeBtn.hidden=false;help.textContent=advice()}},3000);
 function sayInstall(t){var s=document.getElementById('status');s.textContent='';setTimeout(function(){s.textContent=t},50)}
-window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;installBtn.textContent='تثبيت التطبيق. اضغط هنا';help.textContent='التثبيت جاهز. اضغط زر تثبيت التطبيق'});
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;installBtn.textContent='ثبّت التطبيق';help.textContent='التثبيت جاهز. اضغط زر تثبيت التطبيق'});
 installBtn.onclick=function(){
  if(window.matchMedia('(display-mode: standalone)').matches){sayInstall('التطبيق متثبت وشغال من الشاشة الرئيسية');return}
  if(deferred){sayInstall('هتظهر لك شاشة التثبيت. اضغط تثبيت');deferred.prompt();deferred.userChoice.then(function(r){
