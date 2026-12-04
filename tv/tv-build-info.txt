@@ -1,0 +1,12 @@
+package: name='eg.afefe.tv' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.INTERNET'
+application-label:'تلفزيون'
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+-rw-r--r-- 1 runner runner 11357 Dec  4 19:22 app-out/tv.apk
+067c806815959c82edda5a604892843db12b7f551cb43df7ef8a5f3b6e127435  app-out/tv.apk
