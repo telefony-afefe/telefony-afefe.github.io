@@ -107,7 +107,7 @@ function playIn(ci,si){
  var p=au.play();if(p&&p.catch)p.catch(function(){});
 }
 au.addEventListener('playing',function(){if(cur>=0)say('شغالة: '+CATS[curCat].items[cur].n)});
-au.addEventListener('error',function(){if(cur>=0)say('مش شغالة: '+CATS[curCat].items[cur].n+'. جرب إذاعة تانية')});
+au.addEventListener('error',function(){if(cur<0)return;if(au.currentTime>0){say('الإذاعة بتقطع: '+CATS[curCat].items[cur].n+'. جرب تاني')}else{say('مش شغالة: '+CATS[curCat].items[cur].n+'. جرب إذاعة تانية')}});
 document.getElementById('stop').onclick=function(){stopAll('تم الإيقاف')};
 
 var catsEl=document.getElementById('cats');
