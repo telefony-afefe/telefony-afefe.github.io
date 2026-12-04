@@ -1,0 +1,10 @@
+package: name='eg.afefe.keyboard' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.VIBRATE'
+application-label:'لوحة مفاتيح عفيفي'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+-rw-r--r-- 1 runner runner 38385 Dec  4 19:37 keyboard/keyboard.apk
+4cd063adc2c0f603bec9aee915f92b577df4719c81c04232e8ded0bfd1b6f4c3  keyboard/keyboard.apk
