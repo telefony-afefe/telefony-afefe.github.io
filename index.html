@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b3d91">
+<title>تليفوني</title>
+<link rel="manifest" href="manifest.webmanifest">
+
+<style>
+*{box-sizing:border-box}
+body{font-family:sans-serif;margin:0;background:#f4f6fb;color:#111;font-size:22px;line-height:1.5;padding-bottom:110px}
+header{background:#0b3d91;color:#fff;padding:14px 16px}
+h1{font-size:30px;margin:0}
+h2{font-size:26px;margin:18px 0 8px}
+main{padding:12px 14px}
+a.big,button,.btn{display:block;width:100%;min-height:68px;margin:10px 0;padding:12px 14px;font-size:24px;font-weight:bold;border:3px solid #0b3d91;border-radius:16px;background:#fff;color:#0b3d91;text-align:center;text-decoration:none;font-family:inherit}
+a.call{background:#0b7a3b;border-color:#075a2b;color:#fff}
+button.main{background:#0b3d91;color:#fff}
+button.warn{border-color:#a00;color:#a00}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row>*{margin:0}
+.card{background:#fff;border:2px solid #cdd5e6;border-radius:16px;padding:10px;margin:10px 0}
+.card p{margin:4px 6px}
+input{width:100%;min-height:64px;font-size:24px;margin:6px 0 10px;padding:8px 12px;border:3px solid #0b3d91;border-radius:12px;font-family:inherit}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:3px solid #0b3d91}
+nav button{margin:0;border:0;border-radius:0;min-height:84px;font-size:18px;background:#fff}
+nav button[aria-current="page"]{background:#0b3d91;color:#fff}
+:focus-visible{outline:6px solid #f5a000;outline-offset:2px}
+[hidden]{display:none!important}
+.note{background:#fff7d6;border:2px solid #d6b100;border-radius:12px;padding:10px}
+#status{min-height:1.5em;font-weight:bold}
+</style>
+</head>
+<body>
+<header><h1>تليفوني</h1></header>
+
+<main id="lock" hidden>
+<h2>التطبيق مقفول</h2>
+<p id="lockmsg" role="status" aria-live="assertive"></p>
+<div id="pinbox">
+<label for="pin">اكتب الرقم السري</label>
+<input id="pin" type="password" inputmode="numeric" autocomplete="off">
+<button type="button" id="pinok" class="main">فتح</button>
+</div>
+<button type="button" id="fpok" hidden>فتح بالبصمة</button>
+</main>
+
+<div id="app" hidden>
+<p id="status" role="status" aria-live="polite" style="padding:0 14px"></p>
+
+<main id="p-log">
+<h2 tabindex="-1">سجل المكالمات</h2>
+<div id="loglist"></div>
+<div class="note" role="note"><p>هنا تظهر فقط المكالمات التي اتصلت بها من خلال تليفوني. المكالمات الواردة والفائتة لا يمكن عرضها هنا، لأن المتصفح لا يسمح بقراءة سجل التليفون. لرؤيتها افتح تطبيق الهاتف العادي.</p></div>
+<button type="button" id="clearlog" class="warn">مسح السجل</button>
+</main>
+
+<main id="p-contacts" hidden>
+<h2 tabindex="-1">جهات الاتصال</h2>
+<label for="q">ابحث بالاسم</label>
+<input id="q" type="search" autocomplete="off">
+<button type="button" id="voice" class="main">بحث بالصوت: قل اتصل بفلان</button>
+<div id="vresult" role="status" aria-live="assertive"></div>
+<div id="cats"></div>
+<div id="clist"></div>
+<h2>إضافة جهة اتصال</h2>
+<label for="nn">الاسم</label><input id="nn" type="text">
+<label for="np">رقم التليفون</label><input id="np" type="tel" inputmode="tel" dir="ltr">
+<label for="nc">القسم، مثلا العائلة أو الشغل</label><input id="nc" type="text">
+<button type="button" id="add" class="main">حفظ جهة الاتصال</button>
+<h2>اتصل برقم</h2>
+<label for="num">الرقم</label>
+<input id="num" type="tel" inputmode="tel" dir="ltr">
+<a id="dial" class="big call" href="tel:">اتصال</a>
+</main>
+
+<main id="p-fav" hidden>
+<h2 tabindex="-1">المفضلة</h2>
+<div id="favlist"></div>
+<p id="favnone">لا توجد مفضلات بعد. من جهات الاتصال اضغط زر إضافة للمفضلة.</p>
+</main>
+
+<main id="p-set" hidden>
+<h2 tabindex="-1">إعدادات التطبيق</h2>
+<h2>القفل</h2>
+<p id="lockstate"></p>
+<label for="newpin">رقم سري جديد، من 4 إلى 8 أرقام</label>
+<input id="newpin" type="password" inputmode="numeric" autocomplete="off">
+<button type="button" id="setpin" class="main">حفظ الرقم السري</button>
+<button type="button" id="rmpin" class="warn" hidden>إلغاء الرقم السري</button>
+<button type="button" id="setfp">تفعيل القفل بالبصمة</button>
+<button type="button" id="rmfp" class="warn" hidden>إلغاء القفل بالبصمة</button>
+<div class="note" role="note"><p>القفل يحمي شاشة تليفوني فقط، وليس باقي التليفون. القفل بالصوت غير متاح. لو نسيت الرقم السري يتم مسح بيانات التطبيق من إعدادات المتصفح.</p></div>
+</main>
+
+<nav aria-label="التنقل الرئيسي">
+<button type="button" data-p="log" aria-current="page">السجل</button>
+<button type="button" data-p="contacts">الجهات</button>
+<button type="button" data-p="fav">المفضلة</button>
+<button type="button" data-p="set">الإعدادات</button>
+</nav>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>{$('status').textContent='';setTimeout(()=>{$('status').textContent=t},50)};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){say('تعذر الحفظ على هذا المتصفح');return false}},
+ del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let contacts=store.get('tf.contacts',[]);   // {name,phone,cat,fav}
+let log=store.get('tf.log',[]);             // {name,phone,t}
+let cur=null;
+const clean=n=>n.replace(/[^\d+]/g,'');
+function norm(t){return t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
+const save=()=>store.set('tf.contacts',contacts);
+
+// ---- calling: every call placed here is recorded
+function callLink(name,phone,cls){
+ const a=document.createElement('a');a.className='big call'+(cls?' '+cls:'');a.href='tel:'+clean(phone);
+ a.textContent='اتصل بـ '+name;
+ a.addEventListener('click',()=>{log.unshift({name,phone,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log)});
+ return a;
+}
+function mkBtn(text,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=text;if(cls)b.className=cls;b.onclick=fn;return b}
+
+// ---- tabs
+function show(p){
+ for(const x of ['log','contacts','fav','set'])$('p-'+x).hidden=x!==p;
+ document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.p===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ render();
+ const h=$('p-'+p).querySelector('h2');if(h)h.focus();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
+
+// ---- render
+function renderLog(){
+ const box=$('loglist');box.textContent='';
+ if(!log.length){const p=document.createElement('p');p.textContent='لا توجد مكالمات صادرة مسجلة بعد.';box.appendChild(p)}
+ log.forEach(l=>{
+  const c=document.createElement('div');c.className='card';
+  const p=document.createElement('p');
+  p.textContent='مكالمة صادرة إلى '+l.name+'، '+new Date(l.t).toLocaleString('ar-EG',{weekday:'long',hour:'numeric',minute:'numeric',day:'numeric',month:'long'});
+  c.appendChild(p);c.appendChild(callLink(l.name,l.phone));box.appendChild(c)});
+ $('clearlog').hidden=!log.length;
+}
+function contactCard(c,i){
+ const d=document.createElement('div');d.className='card';
+ const p=document.createElement('p');p.textContent=c.name+(c.cat?'، '+c.cat:'')+(c.fav?'، من المفضلة':'');d.appendChild(p);
+ d.appendChild(callLink(c.name,c.phone));
+ const r=document.createElement('div');r.className='row';
+ r.appendChild(mkBtn(c.fav?'إزالة '+c.name+' من المفضلة':'إضافة '+c.name+' للمفضلة',()=>{c.fav=!c.fav;save();render();say(c.fav?'تمت الإضافة للمفضلة':'تمت الإزالة من المفضلة')}));
+ r.appendChild(mkBtn('حذف '+c.name,()=>{contacts.splice(i,1);save();render();say('تم حذف '+c.name)},'warn'));
+ d.appendChild(r);return d;
+}
+function renderContacts(){
+ const cats=[...new Set(contacts.map(c=>c.cat).filter(Boolean))];
+ const cb=$('cats');cb.textContent='';
+ const mk=(label,val)=>{const b=mkBtn(label,()=>{cur=val;renderContacts();say(val===null?'عرض كل الجهات':'قسم '+val)});b.setAttribute('aria-pressed',String(cur===val));cb.appendChild(b)};
+ mk('كل الجهات',null);cats.forEach(c=>mk(c,c));
+ const q=norm($('q').value);
+ const box=$('clist');box.textContent='';
+ const list=contacts.map((c,i)=>({c,i})).filter(x=>(cur===null||x.c.cat===cur)&&(!q||norm(x.c.name).includes(q)));
+ if(!list.length){const p=document.createElement('p');p.textContent='لا توجد جهات اتصال مطابقة.';box.appendChild(p)}
+ list.forEach(x=>box.appendChild(contactCard(x.c,x.i)));
+}
+function renderFav(){
+ const box=$('favlist');box.textContent='';
+ const list=contacts.map((c,i)=>({c,i})).filter(x=>x.c.fav);
+ $('favnone').hidden=list.length>0;
+ list.forEach(x=>box.appendChild(contactCard(x.c,x.i)));
+}
+function renderSet(){
+ const pin=store.get('tf.pin',null),fp=store.get('tf.cred',null);
+ $('lockstate').textContent='الرقم السري: '+(pin?'مفعل':'غير مفعل')+'. البصمة: '+(fp?'مفعلة':'غير مفعلة')+'.';
+ $('rmpin').hidden=!pin;$('rmfp').hidden=!fp;$('setfp').hidden=!!fp;
+}
+function render(){renderLog();renderContacts();renderFav();renderSet()}
+$('q').oninput=renderContacts;
+$('clearlog').onclick=()=>{log=[];store.set('tf.log',log);render();say('تم مسح السجل')};
+
+// ---- add / dial
+$('add').onclick=()=>{const n=$('nn').value.trim(),p=clean($('np').value);
+ if(!n||!p){say('اكتب الاسم والرقم');return}
+ contacts.push({name:n,phone:p,cat:$('nc').value.trim(),fav:false});
+ if(save()){$('nn').value='';$('np').value='';$('nc').value='';render();say('تم حفظ '+n)}};
+$('num').oninput=()=>{$('dial').href='tel:'+clean($('num').value)};
+$('dial').onclick=e=>{const n=clean($('num').value);if(!n){e.preventDefault();say('اكتب الرقم أولا');$('num').focus();return}
+ log.unshift({name:n,phone:n,t:Date.now()});log=log.slice(0,100);store.set('tf.log',log)};
+
+// ---- voice search (Web Speech API: needs https, mic permission, internet)
+$('voice').onclick=()=>{
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,out=$('vresult');out.textContent='';
+ if(!R){out.textContent='البحث بالصوت غير متاح في هذا المتصفح';return}
+ const r=new R();r.lang='ar-EG';r.interimResults=false;r.maxAlternatives=3;
+ out.textContent='جاري الاستماع. قل اتصل بفلان';
+ r.onerror=e=>{out.textContent=e.error==='not-allowed'?'لازم تسمح للميكروفون':'لم أسمع جيدا. حاول مرة أخرى'};
+ r.onresult=ev=>{
+  const alts=[...ev.results[0]].map(a=>norm(a.transcript));let hit=[];
+  for(const t of alts){const q=t.replace(/^(ا|)تصل ب(ـ|)\s*/,'').replace(/^كلم\s*/,'').replace(/^ا?تصل\s*/,'').trim();
+   hit=contacts.filter(c=>{const n=norm(c.name);return q&&(n.includes(q)||q.includes(n))});if(hit.length)break}
+  out.textContent='';
+  if(!hit.length){out.textContent='لم أجد جهة بهذا الاسم. سمعت: '+alts[0];return}
+  if(hit.length>1){out.textContent='وجدت أكثر من جهة. اختر من القائمة.';$('q').value=norm(alts[0]).replace(/^(ا|)تصل ب\s*/,'');renderContacts();return}
+  const a=callLink(hit[0].name,hit[0].phone);out.appendChild(a);a.focus();
+ };
+ try{r.start()}catch(e){out.textContent='تعذر بدء الاستماع'}
+};
+
+// ---- lock: PIN (salted SHA-256) and optional fingerprint (WebAuthn)
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function hashPin(pin,salt){const d=new TextEncoder().encode(salt+':'+pin);return b64(await crypto.subtle.digest('SHA-256',d))}
+$('setpin').onclick=async()=>{const p=$('newpin').value.trim();
+ if(!/^\d{4,8}$/.test(p)){say('الرقم السري لازم يكون من 4 إلى 8 أرقام');return}
+ if(!window.crypto||!crypto.subtle){say('الرقم السري غير متاح هنا');return}
+ const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+ if(store.set('tf.pin',{salt,h:await hashPin(p,salt)})){$('newpin').value='';renderSet();say('تم حفظ الرقم السري')}};
+$('rmpin').onclick=()=>{store.del('tf.pin');renderSet();say('تم إلغاء الرقم السري')};
+$('setfp').onclick=async()=>{
+ try{
+  if(!window.PublicKeyCredential||!window.isSecureContext){say('القفل بالبصمة غير متاح هنا');return}
+  if(!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()){say('لا يوجد بصمة أو قفل شاشة على الجهاز');return}
+  const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+   rp:{name:'تليفوني'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'user',displayName:'مستخدم'},
+   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+   authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
+  store.set('tf.cred',b64(c.rawId));renderSet();say('تم تفعيل القفل بالبصمة');
+ }catch(e){say('لم يتم تفعيل القفل بالبصمة')}};
+$('rmfp').onclick=()=>{store.del('tf.cred');renderSet();say('تم إلغاء القفل بالبصمة')};
+
+function openApp(){$('lock').hidden=true;$('app').hidden=false;show('log')}
+let fails=0,wait=0;
+$('pinok').onclick=async()=>{
+ if(Date.now()<wait){$('lockmsg').textContent='انتظر قليلا ثم حاول مرة أخرى';return}
+ const s=store.get('tf.pin',null);if(!s){openApp();return}
+ if(await hashPin($('pin').value.trim(),s.salt)===s.h)openApp();
+ else{fails++;if(fails>=5){wait=Date.now()+30000;fails=0}$('lockmsg').textContent='الرقم السري غير صحيح';$('pin').value='';$('pin').focus()}};
+$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')$('pinok').click()});
+$('fpok').onclick=async()=>{const c=store.get('tf.cred',null);
+ try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+  allowCredentials:[{type:'public-key',id:unb(c)}],userVerification:'required',timeout:60000}});openApp()}
+ catch(e){$('lockmsg').textContent='لم تنجح البصمة. جرب مرة أخرى أو اكتب الرقم السري'}};
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+(function start(){
+ const pin=store.get('tf.pin',null),cred=store.get('tf.cred',null);
+ if(!pin&&!cred){openApp();return}
+ $('lock').hidden=false;$('pinbox').hidden=!pin;$('fpok').hidden=!cred;
+ (pin?$('pin'):$('fpok')).focus();
+})();
+</script>
+</body></html>
