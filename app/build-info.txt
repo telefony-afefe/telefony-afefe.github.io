@@ -1,4 +1,4 @@
-package: name='eg.afefe.announcer' versionCode='2' versionName='2.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+package: name='eg.afefe.announcer' versionCode='3' versionName='2.1' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 targetSdkVersion:'34'
 uses-permission: name='android.permission.READ_CONTACTS'
 
@@ -18,5 +18,5 @@ V2 Signer: certificate SHA-256 digest: 87a4612d36637f226e0e15d0f81e5b9c8ed0c82b9
 V2 Signer: certificate SHA-1 digest: 9d01af6290504879f63caafa8efad79429149cfe
 V2 Signer: certificate MD5 digest: f29bdfc4468065b1ef9be7838f7d0e24
 
--rw-r--r-- 1 runner runner 32713 Dec  5 04:19 app-out/telefony.apk
-88b79cf8dbf48a7918b3e225795f263e3526b5b0180ac1366ec0eb6d2879a118  app-out/telefony.apk
+-rw-r--r-- 1 runner runner 35945 Dec  5 09:50 app-out/telefony.apk
+32c28138024a73d8885193259aa96181dfaab0ac43f8de9d5ca687957ea945ef  app-out/telefony.apk
