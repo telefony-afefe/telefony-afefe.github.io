@@ -622,17 +622,7 @@ jobs:
                       return;
                   }
                   if (rec == null) {
-                      onDev = false;
-                      if (android.os.Build.VERSION.SDK_INT >= 33 && !noOnDevice) {
-                          try {
-                              if (SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-                                  rec = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-                                  onDev = true;
-                              }
-                          } catch (Throwable t) { rec = null; onDev = false; }
-                      }
-                      if (rec == null) rec = SpeechRecognizer.createSpeechRecognizer(this);
-                      Log.i("KB", "voice: recognizer onDevice=" + onDev);
+                      rec = SpeechRecognizer.createSpeechRecognizer(this);
                       rec.setRecognitionListener(new RecognitionListener() {
                           public void onReadyForSpeech(Bundle p) { Log.i("KB", "voice: ready"); }
                           public void onBeginningOfSpeech() { Log.i("KB", "voice: speech"); }
@@ -653,14 +643,6 @@ jobs:
                           public void onError(int e) {
                               listening = false;
                               Log.i("KB", "voice: error=" + e);
-                              if (onDev && (e == 12 || e == 13)) {
-                                  Log.i("KB", "voice: on-device model missing, using normal recognizer");
-                                  noOnDevice = true;
-                                  try { rec.destroy(); } catch (Exception ex) { }
-                                  rec = null;
-                                  startVoice();
-                                  return;
-                              }
                               if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) announce("مسمعتش كلام واضح");
                               else if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) announce("محتاج إنترنت للكلام");
                               else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) announce("محتاج إذن الميكروفون");
@@ -2260,4 +2242,4 @@ jobs:
           git commit -m "Keyboard emulator log" || echo nothing
           git pull --rebase
           git push
-# rebuild after maven 429
+# plain recognizer rebuild
