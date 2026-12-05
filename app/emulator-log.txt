@@ -8,19 +8,29 @@ Success
 eg.afefe.announcer
 + adb shell settings put secure enabled_accessibility_services none
 + python3 emuui.py
-MAIN_TEXTS ['4:21\u202f', 'مُعلن المتصل', 'مُعلن المتصل', 'الأسماء: مسموح. الإعلان: متفعل.', 'جرّب الإعلان', 'الإعدادات: اختيار صوت الإعلان', 'الخطوة 1: السماح بقراءة أسماء الأصدقاء']
+MAIN_TEXTS ['9:52\u202f', 'مُعلن المتصل', 'مُعلن المتصل', 'الأسماء: مسموح. الإعلان: متفعل.', 'جرّب الإعلان', 'الإعدادات: اختيار صوت الإعلان', 'الخطوة 1: السماح بقراءة أسماء الأصدقاء']
 TAP جرّب الإعلان (160, 286, 'جرّب الإعلان')
-AFTER_TRY REQ=1 SPK=1 READY=1 try
-STATUS_AFTER_TRY ['بقول: ماما بيتصل بيك']
+DEFAULT4 COUNT=4
+DEFAULT4 GAPS=[3.44, 3.33, 2.54]
+   12-05 09:52:09.829 I/Announcer( 2756): speak: ماما بيتصل بيك id=call1 left=3
+   12-05 09:52:13.271 I/Announcer( 2756): speak: ماما بيتصل بيك id=call2 left=2
+   12-05 09:52:16.603 I/Announcer( 2756): speak: ماما بيتصل بيك id=call3 left=1
+   12-05 09:52:19.147 I/Announcer( 2756): speak: ماما بيتصل بيك id=call4 left=0
 TAP الإعدادات (160, 428, 'الإعدادات: اختيار صوت الإعلان')
-SETTINGS_TEXTS ['4:22\u202f', 'الإعدادات', 'الإعدادات', 'جرّب الصوت', 'جرّب اسم إنجليزي', 'فتح إعدادات النطق في الموبايل', 'استخدم صوت الموبايل الافتراضي']
+SET_TEXTS ['9:52\u202f', 'الإعدادات', 'الإعدادات', 'عدد مرات تكرار الاسم دلوقتي: 4', 'جرّب الصوت', 'جرّب اسم إنجليزي', 'فتح إعدادات النطق في الموبايل', 'استخدم صوت الموبايل الافتراضي']
+REP_NOTE_BEFORE (160, 179, 'عدد مرات تكرار الاسم دلوقتي: 4')
+TAP زود عدد التكرار None
+REP_NOTE_AFTER (160, 179, 'عدد مرات تكرار الاسم دلوقتي: 4')
 TAP جرّب الصوت (160, 263, 'جرّب الصوت')
-AFTER_SAMPLE REQ=1 SPK=1 READY=0 sample
-STATUS_AFTER_SAMPLE ['بقول: ماما بيتصل بيك']
-VOICE_BUTTON None
-TAP فتح إعدادات النطق (160, 491, 'فتح إعدادات النطق في الموبايل')
-FOCUS_AFTER_OPEN_TTS ['mCurrentFocus=Window{48ebba9 u0 com.android.settings/com.android.settings.Settings$TextToSpeechSettingsActivity}']
-LOGTAIL 
+AFTER_INCREASE COUNT=4
+AFTER_INCREASE GAPS=[2.55, 2.54, 2.54]
+   12-05 09:52:48.881 I/Announcer( 2756): speak: ماما بيتصل بيك id=call5 left=3
+   12-05 09:52:51.432 I/Announcer( 2756): speak: ماما بيتصل بيك id=call6 left=2
+   12-05 09:52:53.969 I/Announcer( 2756): speak: ماما بيتصل بيك id=call7 left=1
+   12-05 09:52:56.506 I/Announcer( 2756): speak: ماما بيتصل بيك id=call8 left=0
+TAP قلل عدد التكرار None
+TAP قلل عدد التكرار None
+REP_NOTE_BACK None
 + adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
 ++ adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id
 ++ tr -d '\r'
@@ -47,49 +57,55 @@ OK
 + adb logcat -d
 + grep -E 'ScreenService|Announcer|CallScreening|TextToSpeech'
 + head -60
-12-05 04:22:42.442   521  5731 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@5d5d775: null scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF(cap/cast)@E-E-AP8❗
-12-05 04:22:42.442   521  5731 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@5d5d775: null done, result: [Allow, logged, notified, contact exists].: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AP8❗
-12-05 04:22:42.443   521  5731 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@d30930a: eg.afefe.announcer scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AP8❗
-12-05 04:22:42.448   521   819 I Telecom : Event: RecordEntry TC@1: SCREENING_COMPLETED, [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC@AQA❗
-12-05 04:22:42.450   521   521 I Telecom : Event: RecordEntry TC@1: SCREENING_BOUND, ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}❗
-12-05 04:22:42.450   521   521 I Telecom : CallScreeningServiceConnection: Binding completed.❗
-12-05 04:22:42.450   521  5731 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@d30930a: eg.afefe.announcer done, result: [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: NCSSF.aC->ICFG.sF@AQA❗
-12-05 04:22:42.454   521  5731 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallFilter@eed3b0 done, result: [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AQA❗
-12-05 04:22:42.466  3152  3152 I ScreenService: incoming, known=true
-12-05 04:22:42.469  3152  3152 I ScreenService: text=Mama بيتصل بيك
-12-05 04:22:42.469  3152  3152 I Announcer: request: Mama بيتصل بيك
-12-05 04:22:42.469  3152  3152 I Announcer: speak: Mama بيتصل بيك
-12-05 04:22:42.514  1051  1051 I TelecomFramework: TelephonyConnectionService: onCallFilteringCompleted(TC@1_1, CallFilteringCompletionInfo{mIsBlocked=false, mIsInContacts=true, mCallResponse=android.telecom.CallScreeningService$CallResponse@8994d0fe, mCallScreeningPackageName='ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}'}): (NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF)->CS.oCFC->H.CS.oCFC(cast)@E-AQA
-12-05 04:22:42.648   521  5731 I Telecom : Event: RecordEntry TC@1: FILTERING_COMPLETED, [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AQA🔒
-12-05 04:22:42.836  2494  2602 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingStarted:83 call ringing started
-12-05 04:22:43.039  2494  2621 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceDisplayNameAfterLookups:285 starting full phone lookup and call verification info lookup
-12-05 04:22:43.131  2494  2602 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceShouldAnnounce:102 producing shouldAnnounce
-12-05 04:22:43.270  2494  2621 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceAsyncShouldAnnounce:144 setting is invalid, returning false
-12-05 04:22:43.550  2494  2602 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.lambda$produceDisplayNameAfterLookups$0:290 full phone lookup and call verification info lookup finished
-12-05 04:22:43.574  2494  2602 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$onCallRingingStarted$0:97 announcement is empty
-12-05 04:22:54.877  2494  2621 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingEnded:105 call ringing ended
-12-05 04:22:54.882  2494  2602 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$cancelAnnouncement$3:145 cancelled announcement prior to tts being ready
-12-05 04:22:54.984   521   521 W Telecom : CallDiagnosticServiceController: maybeUnbindCallScreeningService - already unbound: CSW.rC->CM.pR(cap)@AT8🔒
-12-05 04:22:57.300   521  6187 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@b899fe: null scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF(cap/cast)@E-E-AXA❗
-12-05 04:22:57.300   521  6187 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@b899fe: null done, result: [Allow, logged, notified].: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXA❗
-12-05 04:22:57.301   521  6187 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@5f9255f: eg.afefe.announcer scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXA❗
-12-05 04:22:57.310   521  1982 I Telecom : Event: RecordEntry TC@2: SCREENING_COMPLETED, [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC@AXE❗
-12-05 04:22:57.311   521   521 I Telecom : Event: RecordEntry TC@2: SCREENING_BOUND, ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}❗
-12-05 04:22:57.311   521   521 I Telecom : CallScreeningServiceConnection: Binding completed.❗
-12-05 04:22:57.311   521  6187 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@5f9255f: eg.afefe.announcer done, result: [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXA❗
-12-05 04:22:57.312   521  6187 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallFilter@24a3698 done, result: [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXA❗
-12-05 04:22:57.325  3152  3152 I ScreenService: incoming, known=false
-12-05 04:22:57.325  3152  3152 I ScreenService: text=اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة
-12-05 04:22:57.325  3152  3152 I Announcer: request: اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة
-12-05 04:22:57.325  3152  3152 I Announcer: speak: اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة
-12-05 04:22:57.338  1051  1051 I TelecomFramework: TelephonyConnectionService: onCallFilteringCompleted(TC@2_1, CallFilteringCompletionInfo{mIsBlocked=false, mIsInContacts=false, mCallResponse=android.telecom.CallScreeningService$CallResponse@8994d0fe, mCallScreeningPackageName='ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}'}): (...->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF)->CS.oCFC->H.CS.oCFC(cap/cast/cast)@E-E-E-AXA
-12-05 04:22:57.382   521  6187 I Telecom : Event: RecordEntry TC@2: FILTERING_COMPLETED, [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXA🔒
-12-05 04:22:57.449  2494  2621 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingStarted:83 call ringing started
-12-05 04:22:58.009  2494  2621 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceDisplayNameAfterLookups:285 starting full phone lookup and call verification info lookup
-12-05 04:22:58.056  2494  2602 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceShouldAnnounce:102 producing shouldAnnounce
-12-05 04:22:58.760  2494  2621 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceAsyncShouldAnnounce:144 setting is invalid, returning false
-12-05 04:22:59.317  2494  2621 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.lambda$produceDisplayNameAfterLookups$0:290 full phone lookup and call verification info lookup finished
-12-05 04:22:59.346  2494  2621 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$onCallRingingStarted$0:97 announcement is empty
-12-05 04:23:09.255  2494  2621 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingEnded:105 call ringing ended
-12-05 04:23:09.256  2494  2602 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$cancelAnnouncement$3:145 cancelled announcement prior to tts being ready
-12-05 04:23:09.347   521   521 W Telecom : CallDiagnosticServiceController: maybeUnbindCallScreeningService - already unbound: CSW.rC->CM.pR(cap)@Acc🔒
+12-05 09:53:26.579   523  6276 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@af8c5: null scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF(cap/cast)@E-E-AQw❗
+12-05 09:53:26.579   523  6276 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@af8c5: null done, result: [Allow, logged, notified, contact exists].: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AQw❗
+12-05 09:53:26.579   523  6276 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@9d6221a: eg.afefe.announcer scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AQw❗
+12-05 09:53:26.583   523   523 I Telecom : Event: RecordEntry TC@1: SCREENING_BOUND, ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}❗
+12-05 09:53:26.583   523   523 I Telecom : CallScreeningServiceConnection: Binding completed.❗
+12-05 09:53:26.584   523  2601 I Telecom : Event: RecordEntry TC@1: SCREENING_COMPLETED, [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC@AQ0❗
+12-05 09:53:26.584   523  6276 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@9d6221a: eg.afefe.announcer done, result: [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: NCSSF.aC->ICFG.sF@AQ0❗
+12-05 09:53:26.584   523  6276 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallFilter@a4c7b7d done, result: [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AQ0❗
+12-05 09:53:26.590  1047  1047 I TelecomFramework: TelephonyConnectionService: onCallFilteringCompleted(TC@1_1, CallFilteringCompletionInfo{mIsBlocked=false, mIsInContacts=true, mCallResponse=android.telecom.CallScreeningService$CallResponse@8994d0fe, mCallScreeningPackageName='ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}'}): (NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF)->CS.oCFC->H.CS.oCFC(cast)@E-AQ0
+12-05 09:53:26.592  2756  2756 I ScreenService: incoming, known=true
+12-05 09:53:26.595  2756  2756 I ScreenService: text=Mama بيتصل بيك
+12-05 09:53:26.595  2756  2756 I Announcer: request: Mama بيتصل بيك
+12-05 09:53:26.595  2756  2756 I Announcer: repeat count: 4
+12-05 09:53:26.595  2756  2756 I Announcer: speak: Mama بيتصل بيك id=call9 left=3
+12-05 09:53:26.629   523  6276 I Telecom : Event: RecordEntry TC@1: FILTERING_COMPLETED, [Allow, logged, notified, contact exists, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AQ0🔒
+12-05 09:53:26.834  2852  2996 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingStarted:83 call ringing started
+12-05 09:53:26.861  2852  3034 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceDisplayNameAfterLookups:285 starting full phone lookup and call verification info lookup
+12-05 09:53:26.921  2852  3034 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceShouldAnnounce:102 producing shouldAnnounce
+12-05 09:53:26.943  2852  2996 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceAsyncShouldAnnounce:144 setting is invalid, returning false
+12-05 09:53:27.010  2852  3034 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.lambda$produceDisplayNameAfterLookups$0:290 full phone lookup and call verification info lookup finished
+12-05 09:53:27.026  2852  3034 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$onCallRingingStarted$0:97 announcement is empty
+12-05 09:53:31.491  2756  2756 I Announcer: speak: Mama بيتصل بيك id=call10 left=2
+12-05 09:53:33.827  2756  2756 I Announcer: speak: Mama بيتصل بيك id=call11 left=1
+12-05 09:53:36.184  2756  2756 I Announcer: speak: Mama بيتصل بيك id=call12 left=0
+12-05 09:53:38.510  2852  2996 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingEnded:105 call ringing ended
+12-05 09:53:38.511  2852  3034 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$cancelAnnouncement$3:145 cancelled announcement prior to tts being ready
+12-05 09:53:38.511   523   523 W Telecom : CallDiagnosticServiceController: maybeUnbindCallScreeningService - already unbound: CSW.rC->CM.pR(cap)@AUI🔒
+12-05 09:53:41.556   523  6422 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@95ba7a5: null scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF(cap/cast)@E-E-AXU❗
+12-05 09:53:41.556   523  6422 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@95ba7a5: null done, result: [Allow, logged, notified].: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXU❗
+12-05 09:53:41.556   523  6422 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@7b8d77a: eg.afefe.announcer scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AXU❗
+12-05 09:53:41.558   523   523 I Telecom : Event: RecordEntry TC@2: SCREENING_BOUND, ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}❗
+12-05 09:53:41.558   523   523 I Telecom : CallScreeningServiceConnection: Binding completed.❗
+12-05 09:53:41.558   523  1646 I Telecom : Event: RecordEntry TC@2: SCREENING_COMPLETED, [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC@AXY❗
+12-05 09:53:41.559   523  6422 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@7b8d77a: eg.afefe.announcer done, result: [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: NCSSF.aC->ICFG.sF@AXY❗
+12-05 09:53:41.559   523  6422 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallFilter@30a3f07 done, result: [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService].: NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AXY❗
+12-05 09:53:41.566  2756  2756 I ScreenService: incoming, known=false
+12-05 09:53:41.566  2756  2756 I ScreenService: text=اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة
+12-05 09:53:41.567  2756  2756 I Announcer: request: اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة
+12-05 09:53:41.567  2756  2756 I Announcer: repeat count: 4
+12-05 09:53:41.567  2756  2756 I Announcer: speak: اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة id=call13 left=3
+12-05 09:53:41.571  1047  1047 I TelecomFramework: TelephonyConnectionService: onCallFilteringCompleted(TC@2_1, CallFilteringCompletionInfo{mIsBlocked=false, mIsInContacts=false, mCallResponse=android.telecom.CallScreeningService$CallResponse@8994d0fe, mCallScreeningPackageName='ComponentInfo{eg.afefe.announcer/eg.afefe.announcer.ScreenService}'}): (NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF)->CS.oCFC->H.CS.oCFC(cast)@E-AXY
+12-05 09:53:41.587   523  6422 I Telecom : Event: RecordEntry TC@2: FILTERING_COMPLETED, [Allow, logged, notified, mCallScreeningAppName = مُعلن المتصل, mCallScreeningComponentName = eg.afefe.announcer/eg.afefe.announcer.ScreenService]: NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AXY🔒
+12-05 09:53:41.609  2852  2996 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingStarted:83 call ringing started
+12-05 09:53:41.689  2852  2996 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceDisplayNameAfterLookups:285 starting full phone lookup and call verification info lookup
+12-05 09:53:41.697  2852  3034 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceShouldAnnounce:102 producing shouldAnnounce
+12-05 09:53:41.854  2852  2996 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.produceAsyncShouldAnnounce:144 setting is invalid, returning false
+12-05 09:53:41.950  2852  3034 I DialerCallAnnouncerInternalProducerModule: com.android.dialer.callannouncer.impl.service.CallAnnouncerInternalProducerModule.lambda$produceDisplayNameAfterLookups$0:290 full phone lookup and call verification info lookup finished
+12-05 09:53:41.958  2852  3034 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$onCallRingingStarted$0:97 announcement is empty
+12-05 09:53:49.554  2756  2756 I Announcer: speak: اتصال من رقم صفر واحد صفر ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة تسعة id=call14 left=2
+12-05 09:53:53.514  2852  3034 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.onCallRingingEnded:105 call ringing ended
+12-05 09:53:53.514  2852  2996 I DialerCallAnnouncer: com.android.dialer.callannouncer.impl.service.CallAnnouncer.lambda$cancelAnnouncement$3:145 cancelled announcement prior to tts being ready
+12-05 09:53:53.525   523   523 W Telecom : CallDiagnosticServiceController: maybeUnbindCallScreeningService - already unbound: CSW.rC->CM.pR(cap)@Aao🔒
