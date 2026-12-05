@@ -1293,7 +1293,7 @@ jobs:
                       final String res = txt;
                       runOnUiThread(new Runnable() { public void run() {
                           if (res == null || res.length() == 0) { say("مش قادر أوصل للسايت، جرب تاني بعد شوية"); return; }
-                          String[] parts = res.split("\s+");
+                          String[] parts = res.split("\\s+");
                           int remote = 0;
                           try { remote = Integer.parseInt(parts[0].trim()); } catch (Exception e) { }
                           int mine = myVersion();
@@ -2091,6 +2091,10 @@ jobs:
           adb shell pm list packages | grep eg.afefe.keyboard
           adb shell pm grant eg.afefe.keyboard android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard android.permission.READ_MEDIA_IMAGES
+          adb shell mkdir -p /sdcard/Pictures/Screenshots
+          adb shell screencap -p /sdcard/Pictures/Screenshots/Screenshot_test.png
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshots/Screenshot_test.png || true
+          adb shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Pictures/Screenshots/Screenshot_test.png || true
           for i in $(seq 1 20); do adb shell ime list -s | grep -q eg.afefe.keyboard && break; sleep 3; done
           adb shell ime list -s
           adb shell ime enable eg.afefe.keyboard/.KeyboardService
