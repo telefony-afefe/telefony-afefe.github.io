@@ -596,7 +596,9 @@ jobs:
               }
 
               // ---------- voice input ----------
+              boolean voicePending = false;
               void startVoice() {
+                  if (voicePending || listening) { Log.i("KB", "voice: ignored duplicate start"); return; }
                   if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                       Log.i("KB", "voice: no mic permission");
                       announce("لازم تسمح بالميكروفون الأول. افتح إعدادات لوحة المفاتيح واضغط السماح بالميكروفون");
@@ -644,7 +646,9 @@ jobs:
                   final Intent fi = i;
                   announce("اتكلم دلوقتي");
                   long wait = touchExploration() ? 1700 : 250;
+                  voicePending = true;
                   new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+                      voicePending = false;
                       try { rec.startListening(fi); } catch (Exception e) { Log.i("KB", "voice: start failed " + e); announce("مش قادر أبدأ التسجيل"); return; }
                       listening = true;
                       Log.i("KB", "voice: startListening");
@@ -1863,6 +1867,13 @@ jobs:
               sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
               return True
 
+          def swipe_up_area(down=True):
+              if down:
+                  sh('shell', 'input', 'swipe', '160', '240', '160', '70', '350')
+              else:
+                  sh('shell', 'input', 'swipe', '160', '70', '160', '240', '350')
+              time.sleep(1.2)
+
           def swipe(down=True):
               if down:
                   sh('shell', 'input', 'swipe', '160', '520', '160', '240', '350')
@@ -1936,6 +1947,7 @@ jobs:
           descs(r, 'DBG_TYPING')
           print('MODE_READY', find(r, 'شين') is not None, flush=True)
           print('TOPBAR_ALL', [(x1, y1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 260 and d], flush=True)
+          print('TOPBAR_KEYS', sorted([(x1, d[:12]) for d, t, c, x1, y1, x2, y2 in nodes(r) if 250 < y1 < 320 and d]), flush=True)
           top = sorted([(x1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 150 and d and ('الحافظة' in d or 'الإعدادات' in d or 'المفضلة' in d or 'تكلم' in d or 'عربي' in d or d == 'EN' or 'صوت الضغط' in d)])
           print('TOPBAR_L2R', [d for x, d in top], flush=True)
           for i in range(5):
@@ -2004,8 +2016,12 @@ jobs:
           on = rowdump(r, 'MIRROR_ON_ROW2')
           r = open_settings()
           descs(r, 'DBG_SETTINGS_TOP')
-          r, p = scroll_to('اعكس', True, 10)
-          descs(r, 'DBG_AFTER_SCROLL')
+          r, p = None, None
+          for _i in range(14):
+              r = dump(); p = find(r, 'اعكس')
+              if p: break
+              swipe_up_area(True)
+          print('MIRROR_SCROLLS', _i, flush=True)
           print('MIRROR_BTN', p, flush=True)
           tapxy(p, 3)
           r = dump()
@@ -2014,7 +2030,11 @@ jobs:
           off = rowdump(r, 'MIRROR_OFF_ROW2')
           print('REVERSED', on == list(reversed(off)), 'SAME', on == off, flush=True)
           r = open_settings()
-          r, p = scroll_to('اعكس', True, 10)
+          r = None; p = None
+          for _i in range(14):
+              r = dump(); p = find(r, 'اعكس')
+              if p: break
+              swipe_up_area(True)
           tapxy(p, 3)
           r = dump()
           print('MIRROR_LABEL_ON', find(r, 'اعكس'), flush=True)
