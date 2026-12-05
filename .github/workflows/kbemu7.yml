@@ -1,0 +1,167 @@
+name: kb-emulator-7
+on:
+  push:
+    paths:
+      - '.github/workflows/kbemu7.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          cat > emukb.py <<'EOF_E'
+          import subprocess, time, re, sys, os
+          import xml.etree.ElementTree as ET
+          def sh(*a):
+              return subprocess.run(['adb']+list(a), capture_output=True, text=True).stdout
+          def dump():
+              sh('shell','uiautomator','dump','--windows','/sdcard/u.xml')
+              x = sh('exec-out','cat','/sdcard/u.xml')
+              try:
+                  return ET.fromstring(x)
+              except Exception as e:
+                  print('DUMPFAIL', e)
+                  return None
+          def nodes(root):
+              out = []
+              if root is None: return out
+              for n in root.iter('node'):
+                  b = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds',''))
+                  if not b: continue
+                  x1,y1,x2,y2 = [int(v) for v in b.groups()]
+                  out.append((n.get('content-desc',''), n.get('text',''), n.get('class',''), (x1+x2)//2, (y1+y2)//2))
+              return out
+          def find(root, desc=None, cls=None):
+              for d,t,c,x,y in nodes(root):
+                  if desc is not None and d == desc: return (x,y)
+                  if cls is not None and c == cls: return (x,y)
+              return None
+          def tap(root, desc=None, cls=None):
+              p = find(root, desc, cls)
+              print('TAP', desc or cls, p)
+              if p:
+                      sh('shell','input','tap',str(p[0]),str(p[1]))
+                      if os.environ.get('TBMODE'):
+                          time.sleep(0.15); sh('shell','input','tap',str(p[0]),str(p[1]))
+                      time.sleep(1.5)
+              return p
+          def longpress(root, desc):
+              p = find(root, desc)
+              print('LONG', desc, p)
+              if p: sh('shell','input','swipe',str(p[0]),str(p[1]),str(p[0]),str(p[1]),'900'); time.sleep(1.2)
+              return p
+          def edit_text(root):
+              for d,t,c,x,y in nodes(root):
+                  if c == 'android.widget.EditText' and 'تجربة' not in t and t != '': return t
+              return None
+          def shot(name):
+              with open(name,'wb') as f:
+                  f.write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+
+          time.sleep(5)
+          r = dump()
+          print('ALLDESC0', [d for d,t,c,x,y in nodes(r) if d][:12])
+          tap(r, cls='android.widget.EditText')
+          time.sleep(4)
+          r = dump()
+          descs = [d for d,t,c,x,y in nodes(r) if d]
+          print('KEYS_VISIBLE', len(descs))
+          print('DESCS', descs)
+          shot('emu-kb-1.png')
+          for dsc in ['ضاد','صاد','ألف بهمزة فوق','فتحة','ألف مد','همزة']:
+              r = dump(); tap(r, desc=dsc)
+          r = dump()
+          print('TEXT_AFTER_AR', repr(edit_text(r)))
+          longpress(r, 'ألف')
+          r = dump()
+          print('POPUP_HAS_WASL', find(r, desc='ألف وصل'))
+          shot('emu-kb-2.png')
+          tap(r, desc='ألف وصل')
+          r = dump()
+          print('TEXT_AFTER_LONG', repr(edit_text(r)))
+          tap(r, desc='تغيير اللغة إلى الإنجليزية')
+          r = dump()
+          for dsc in ['q','w']:
+              tap(r, desc=dsc); r = dump()
+          tap(r, desc='شيفت'); r = dump()
+          tap(r, desc='e'); r = dump()
+          print('TEXT_AFTER_EN', repr(edit_text(r)))
+          shot('emu-kb-3.png')
+          tap(r, desc='مسح'); r = dump()
+          print('TEXT_AFTER_BS', repr(edit_text(r)))
+          tap(r, desc='أرقام ورموز'); r = dump()
+          print('SYMBOLS_DESCS', [d for d,t,c,x,y in nodes(r) if d][:30])
+          tap(r, desc='رجوع للحروف'); r = dump()
+          tap(r, desc='الإيموجي'); r = dump()
+          print('EMOJI_COUNT', len([d for d,t,c,x,y in nodes(r) if d and len(d)<=3]))
+          shot('emu-kb-4.png')
+          tap(r, desc='رجوع للوحة المفاتيح'); r = dump()
+          tap(r, desc='الحافظة، آخر حاجات نسختها'); r = dump()
+          print('CLIP_PANEL', [d for d,t,c,x,y in nodes(r) if d][:8])
+          tap(r, desc='رجوع للوحة المفاتيح'); r = dump()
+          print('BACK_TO_KEYS', find(r, desc='ضاد'))
+          EOF_E
+          cat > emukb.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          for i in $(seq 1 40); do c=$(curl -s -o /dev/null -w '%{http_code}' https://telefony-afefe.github.io/keyboard/keyboard.apk); echo try $i $c; [ "$c" = 200 ] && break; sleep 15; done
+          curl -sIL https://telefony-afefe.github.io/keyboard/keyboard.apk | head -12
+          curl -sL -o dl.apk https://telefony-afefe.github.io/keyboard/keyboard.apk
+          ls -l dl.apk
+          cmp dl.apk keyboard/keyboard.apk && echo DOWNLOAD_MATCHES_REPO
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb install -r dl.apk
+          adb shell pm list packages | grep eg.afefe.keyboard
+          adb shell cmd package resolve-service --brief -a android.view.InputMethod eg.afefe.keyboard 2>&1 | head -5
+          adb shell dumpsys package eg.afefe.keyboard | grep -iE "InputMethod|BIND_INPUT|Service" | head -10
+          for k in 1 2 3 4 5 6; do adb shell ime list -a -s | grep afefe && break; sleep 10; done
+          adb shell ime list -a | grep -iA3 afefe | head -12
+          adb logcat -d | grep -iE "InputMethodInfo|InputMethodManagerService.*(afefe|Unable|Unable)|Unable to create" | head -10
+          adb shell ime enable eg.afefe.keyboard/.KeyboardService
+          adb shell ime set eg.afefe.keyboard/.KeyboardService
+          adb shell ime list -s
+          adb shell am start -n eg.afefe.keyboard/.SettingsActivity
+          adb shell pm list packages | grep -iE "talkback|marvin|accessib" | tee tb-packages.txt
+          TB=$(adb shell pm list packages | tr -d "\r" | grep -E "^package:com.google.android.marvin.talkback$" | head -1 | cut -d: -f2 | tr -d '\r')
+          echo TALKBACK_PKG=$TB
+          if [ -n "$TB" ]; then
+            adb shell settings put secure enabled_accessibility_services $TB/com.google.android.marvin.talkback.TalkBackService
+            adb shell settings put secure accessibility_enabled 1
+            adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
+            sleep 8
+            echo TALKBACK_ENABLED=$(adb shell settings get secure enabled_accessibility_services)
+          fi
+          TBMODE=${TB:+1} python3 emukb.py
+          adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard" | tail -40
+          EOF_E
+      - name: emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emukb.sh > emukb-out.txt 2>&1
+      - name: publish emulator log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p keyboard/emu
+          cp emukb-out.txt keyboard/emu/emukb-log.txt || echo "no log" > keyboard/emu/emukb-log.txt
+          cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
+          git add keyboard/emu
+          git commit -m "Keyboard emulator log" || echo nothing
+          git pull --rebase
+          git push
