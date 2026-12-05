@@ -1,0 +1,223 @@
+name: keyboard-typing-check
+on:
+  push:
+    paths:
+      - '.github/workflows/kbtype.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  typing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test files
+        run: |
+          cat > emukbtype.py <<'EOF_E'
+          import subprocess, time, re
+          import xml.etree.ElementTree as ET
+
+          def sh(*a):
+              return subprocess.run(['adb'] + list(a), capture_output=True, text=True).stdout
+
+          def dump():
+              sh('shell', 'uiautomator', 'dump', '--windows', '/sdcard/u.xml')
+              x = sh('exec-out', 'cat', '/sdcard/u.xml')
+              try:
+                  return ET.fromstring(x)
+              except Exception as e:
+                  print('DUMPFAIL', e, flush=True)
+                  return None
+
+          def nodes(root):
+              out = []
+              if root is None:
+                  return out
+              for n in root.iter('node'):
+                  b = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+                  if not b:
+                      continue
+                  x1, y1, x2, y2 = [int(v) for v in b.groups()]
+                  out.append((n.get('content-desc', ''), n.get('text', ''), n.get('class', ''), x1, y1, x2, y2))
+              return out
+
+          def find(root, sub):
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if sub in d or sub in t:
+                      return ((x1 + x2) // 2, (y1 + y2) // 2, d or t)
+              return None
+
+          def tapxy(p, wait=2.0):
+              if not p:
+                  return False
+              sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+              time.sleep(wait)
+              return True
+
+          def dbltap(p, gap=0.10):
+              if not p:
+                  return False
+              sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+              time.sleep(gap)
+              sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+              return True
+
+          def swipe_up_area(down=True):
+              if down:
+                  sh('shell', 'input', 'swipe', '160', '240', '160', '70', '350')
+              else:
+                  sh('shell', 'input', 'swipe', '160', '70', '160', '240', '350')
+              time.sleep(1.2)
+
+          def swipe(down=True):
+              if down:
+                  sh('shell', 'input', 'swipe', '160', '520', '160', '240', '350')
+              else:
+                  sh('shell', 'input', 'swipe', '160', '240', '160', '520', '350')
+              time.sleep(1.2)
+
+          def scroll_to(sub, down=True, tries=6):
+              r = dump()
+              for i in range(tries):
+                  p = find(r, sub)
+                  if p:
+                      return (r, p)
+                  swipe(down)
+                  r = dump()
+              return (r, find(r, sub))
+
+          def edit(root):
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if c.endswith('EditText'):
+                      return ((x1 + x2) // 2, (y1 + y2) // 2)
+              return None
+
+          def edit_text(root):
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if c.endswith('EditText'):
+                      return t
+              return None
+
+          def kblog(sub):
+              return [l.split('KB: ')[-1] for l in sh('logcat', '-d', '-s', 'KB:I').split('\n') if sub in l]
+
+          ROW2 = ['شين', 'سين', 'ياء', 'باء', 'لام', 'ألف', 'تاء', 'نون', 'ميم', 'كاف', 'طاء']
+
+          def rowdump(root, tag):
+              got = []
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if d in ROW2:
+                      got.append((x1, d))
+              got.sort()
+              print(tag, [(d, x) for x, d in got], flush=True)
+              return [d for x, d in got]
+
+          def descs(r, tag):
+              print(tag, [(y1, (d or t)[:28]) for d, t, c, x1, y1, x2, y2 in nodes(r) if (d or t)][:40], flush=True)
+
+          def open_settings():
+              sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard/.SettingsActivity')
+              time.sleep(4)
+              return dump()
+
+          def typing():
+              for i in range(4):
+                  swipe(False)
+              r = dump()
+              if not edit(r):
+                  for i in range(4):
+                      swipe(True)
+                  r = dump()
+              tapxy(edit(r), 4)
+              r = dump()
+              for i in range(2):
+                  p = find(r, 'تغيير اللغة')
+                  if p:
+                      tapxy(p, 3)
+                      r = dump()
+              return r
+
+
+          HINT = 'اكتب هنا للتجربة'
+          def ftext(r):
+              t = edit_text(r)
+              if t is None or t == HINT:
+                  return ''
+              return t
+
+          sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity')
+          time.sleep(5)
+          r = typing()
+          for _k in range(3):
+              if find(r, 'شين'):
+                  break
+              print('KB_NOT_UP_RETRY', _k, flush=True)
+              sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity')
+              time.sleep(5)
+              r = typing()
+          print('TYPE_KB_UP', find(r, 'شين') is not None, flush=True)
+          print('TYPE_START', repr(ftext(dump())), flush=True)
+          for i in range(5):
+              tapxy(find(dump(), 'شين'), 1.0)
+          t5 = ftext(dump())
+          print('TYPE_AFTER_5_TAPS', repr(t5), len(t5), flush=True)
+          bs = find(dump(), 'مسح')
+          print('TYPE_DELETE_KEY', bs, flush=True)
+          tapxy(bs, 1.5)
+          t4 = ftext(dump())
+          print('TYPE_AFTER_ONE_PRESS', repr(t4), len(t4), 'DELETED_EXACTLY_ONE', len(t5) - len(t4) == 1, flush=True)
+          bs = find(dump(), 'مسح')
+          sh('shell', 'input', 'swipe', str(bs[0]), str(bs[1]), str(bs[0]), str(bs[1]), '1200')
+          time.sleep(2)
+          t0 = ftext(dump())
+          print('TYPE_AFTER_LONG_PRESS', repr(t0), 'CLEARED_ALL', t0 == '', flush=True)
+          print('TYPE_CLEAR_LOG', kblog('clearAll')[-2:], flush=True)
+          # second round: single tap must not clear
+          for i in range(4):
+              tapxy(find(dump(), 'شين'), 0.9)
+          tapxy(find(dump(), 'مسح'), 1.5)
+          t3 = ftext(dump())
+          print('TYPE_ROUND2_ONE_PRESS', repr(t3), len(t3), 'NOT_CLEARED', len(t3) == 3, flush=True)
+          print('DONE', flush=True)
+          EOF_E
+          cat > emukbt.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          curl -sL -o /tmp/pub.apk "https://telefony-afefe.github.io/keyboard/keyboard-2.5.apk?x=$RANDOM"
+          sha256sum /tmp/pub.apk
+          ls -l /tmp/pub.apk
+          adb install -r /tmp/pub.apk
+          for i in $(seq 1 20); do adb shell ime list -s | grep -q eg.afefe.keyboard && break; sleep 3; done
+          adb shell ime enable eg.afefe.keyboard/.KeyboardService
+          adb shell ime set eg.afefe.keyboard/.KeyboardService
+          adb shell ime list -s
+          sleep 8
+          python3 emukbtype.py
+          EOF_E
+      - name: emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emukbt.sh > emukbt-out.txt 2>&1
+      - name: publish log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p keyboard/emu
+          cp emukbt-out.txt keyboard/emu/emukbtype-log.txt || echo "no log" > keyboard/emu/emukbtype-log.txt
+          git add keyboard/emu
+          git commit -m "Typing check log" || echo nothing
+          git pull --rebase
+          git push
