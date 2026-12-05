@@ -1,0 +1,48 @@
+name: annui2
+on:
+  push:
+    paths:
+      - '.github/workflows/ann4.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          echo 'aW1wb3J0IHN1YnByb2Nlc3MsIHRpbWUsIHJlCmltcG9ydCB4bWwuZXRyZWUuRWxlbWVudFRyZWUgYXMgRVQKZGVmIHNoKCphKToKICAgIHJldHVybiBzdWJwcm9jZXNzLnJ1bihbJ2FkYiddK2xpc3QoYSksIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSkuc3Rkb3V0CmRlZiBkdW1wKCk6CiAgICBzaCgnc2hlbGwnLCd1aWF1dG9tYXRvcicsJ2R1bXAnLCctLXdpbmRvd3MnLCcvc2RjYXJkL3UueG1sJykKICAgIHggPSBzaCgnZXhlYy1vdXQnLCdjYXQnLCcvc2RjYXJkL3UueG1sJykKICAgIHRyeTogcmV0dXJuIEVULmZyb21zdHJpbmcoeCkKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICBwcmludCgnRFVNUEZBSUwnLCBlKTsgcmV0dXJuIE5vbmUKZGVmIG5vZGVzKHJvb3QpOgogICAgb3V0PVtdCiAgICBpZiByb290IGlzIE5vbmU6IHJldHVybiBvdXQKICAgIGZvciBuIGluIHJvb3QuaXRlcignbm9kZScpOgogICAgICAgIGI9cmUubWF0Y2gocidcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0nLCBuLmdldCgnYm91bmRzJywnJykpCiAgICAgICAgaWYgbm90IGI6IGNvbnRpbnVlCiAgICAgICAgeDEseTEseDIseTI9W2ludCh2KSBmb3IgdiBpbiBiLmdyb3VwcygpXQogICAgICAgIG91dC5hcHBlbmQoKG4uZ2V0KCd0ZXh0JywnJyksIG4uZ2V0KCdjb250ZW50LWRlc2MnLCcnKSwgKHgxK3gyKS8vMiwgKHkxK3kyKS8vMiwgbi5nZXQoJ2NsYXNzJywnJykpKQogICAgcmV0dXJuIG91dApkZWYgdGV4dHMocm9vdCk6CiAgICByZXR1cm4gW3QgZm9yIHQsZCx4LHksYyBpbiBub2Rlcyhyb290KSBpZiB0XQpkZWYgc3dpcGVzKG4pOgogICAgZm9yIGkgaW4gcmFuZ2Uobik6CiAgICAgICAgc2goJ3NoZWxsJywnaW5wdXQnLCdzd2lwZScsJzU0MCcsJzE2MDAnLCc1NDAnLCc1MDAnLCc0MDAnKQogICAgICAgIHRpbWUuc2xlZXAoMS4yKQpkZWYgdGFweHkoeCx5KToKICAgIHNoKCdzaGVsbCcsJ2lucHV0JywndGFwJyxzdHIoeCksc3RyKHkpKTsgdGltZS5zbGVlcCgyLjUpCgpzaCgnc2hlbGwnLCdhbScsJ3N0YXJ0JywnLW4nLCdlZy5hZmVmZS5hbm5vdW5jZXIvLlNldHRpbmdzQWN0aXZpdHknKTsgdGltZS5zbGVlcCg2KQpzaCgnbG9nY2F0JywnLWMnKQpyPWR1bXAoKQpwcmludCgnUzFfVEVYVFMnLCB0ZXh0cyhyKSkKc3dpcGVzKDEpOyByPWR1bXAoKTsgcHJpbnQoJ1MyX1RFWFRTJywgdGV4dHMocikpCnN3aXBlcygxKTsgcj1kdW1wKCk7IHByaW50KCdTM19URVhUUycsIHRleHRzKHIpKQpzd2lwZXMoMik7IHI9ZHVtcCgpOyBwcmludCgnUzRfVEVYVFMnLCB0ZXh0cyhyKSkKY2FuZD1bXQpmb3IgdCxkLHgseSxjIGluIG5vZGVzKHIpOgogICAgaWYgdCBhbmQgJ9iMJyBpbiB0IGFuZCAoJ9io2YrYrdiq2KfYrCcgaW4gdCBvciAnYXInIGluIHQubG93ZXIoKSBvciAnZW4nIGluIHQubG93ZXIoKSk6CiAgICAgICAgY2FuZC5hcHBlbmQoKHgseSx0KSkKcHJpbnQoJ1ZPSUNFX0NBTkRJREFURVMnLCBjYW5kWzo1XSkKaWYgY2FuZDoKICAgIHgseSx0PWNhbmRbMF0KICAgIHRhcHh5KHgseSkKICAgIHI9ZHVtcCgpOyBwcmludCgnQUZURVJfUElDSycsIFt2IGZvciB2IGluIHRleHRzKHIpIGlmICfYp9iu2KrYsdiqJyBpbiB2XSkKICAgIHNoKCdzaGVsbCcsJ2lucHV0Jywnc3dpcGUnLCc1NDAnLCc1MDAnLCc1NDAnLCcxNjAwJywnNDAwJyk7IHRpbWUuc2xlZXAoMSkKICAgIHI9ZHVtcCgpCiAgICBwYj1Ob25lCiAgICBmb3IgdHQsZGQseHgseXksY2MgaW4gbm9kZXMocik6CiAgICAgICAgaWYgdHQuc3RyaXAoKT09J9is2LHZkdioINin2YTYtdmI2KonOiBwYj0oeHgseXkpOyBicmVhawogICAgcHJpbnQoJ1NBTVBMRV9CVE4nLCBwYikKICAgIGlmIHBiOgogICAgICAgIHNoKCdsb2djYXQnLCctYycpOyB0YXB4eSgqcGIpOyB0aW1lLnNsZWVwKDUpCiAgICAgICAgbD1zaCgnbG9nY2F0JywnLWQnLCctcycsJ0Fubm91bmNlcjpJJykKICAgICAgICBwcmludCgnQUZURVJfUElDS19TQU1QTEUgUkVRPSVkIFNQSz0lZCcgJSAobC5jb3VudCgncmVxdWVzdDonKSwgbC5jb3VudCgnc3BlYWs6JykpKQpwcmludCgnRU5HSU5FU19MSU5FJywgW3YgZm9yIHYgaW4gdGV4dHMoZHVtcCgpKSBpZiAn2YXYrdix2YMnIGluIHZdWzo1XSkKcHJpbnQoJ0RPTkUnKQo=' | base64 -d > emuui2.py
+          cat > emu2.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          adb install -r app/telefony.apk
+          adb shell pm grant eg.afefe.announcer android.permission.READ_CONTACTS
+          python3 emuui2.py || echo EMUUI2_FAILED
+          EOF_E
+      - name: emulator settings test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emu2.sh > emu2-out.txt 2>&1
+      - name: publish log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          cp emu2-out.txt app/emulator-log2.txt || echo "no log" > app/emulator-log2.txt
+          git add app/emulator-log2.txt
+          git commit -m "Settings screen emulator log" || echo nothing
+          git pull --rebase
+          git push
