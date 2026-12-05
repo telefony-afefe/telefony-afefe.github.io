@@ -1759,7 +1759,7 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           mkdir -p keyboard
-          tail -400 build.log > keyboard/build-log.txt
+          cat build.log > keyboard/build-log.txt
           cat > keyboard/index.html <<'EOF_P'
           <!doctype html>
           <html lang="ar" dir="rtl">
