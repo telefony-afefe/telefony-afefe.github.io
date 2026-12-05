@@ -31,27 +31,28 @@ Daemon will be stopped at the end of the build
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
-> Task :app:processDebugManifestForPackage
 > Task :app:processDebugJavaRes NO-SOURCE
-> Task :app:desugarDebugFileDependencies
 > Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugJavaResource
+> Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
 > Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:mergeExtDexDebug
 > Task :app:validateSigningDebug
+> Task :app:mergeLibDexDebug
 > Task :app:writeDebugAppMetadata
-> Task :app:mergeDebugJavaResource
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:processDebugResources
 
 > Task :app:compileDebugJavaWithJavac FAILED
-/home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java:74: error: text blocks are not supported in -source 8
-                String[] parts = res.split("\s+");
-                                             ^
-  (use -source 15 or higher to enable text blocks)
+/home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java:364: error: method does not override or implement a method from a supertype
+    @Override
+    ^
+Note: /home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
 1 error
 
 [Incubating] Problems report is available at: file:///home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/build/reports/problems/problems-report.html
@@ -61,10 +62,11 @@ FAILURE: Build failed with an exception.
 * What went wrong:
 Execution failed for task ':app:compileDebugJavaWithJavac' (registered by plugin 'com.android.internal.application').
 > Compilation failed; see the compiler output below.
-  /home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java:74: error: text blocks are not supported in -source 8
-                  String[] parts = res.split("\s+");
-                                               ^
-    (use -source 15 or higher to enable text blocks)
+  /home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java:364: error: method does not override or implement a method from a supertype
+      @Override
+      ^
+  Note: /home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java uses or overrides a deprecated API.
+  Note: Recompile with -Xlint:deprecation for details.
   1 error
 
 * Try:
@@ -102,10 +104,11 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:com
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:65)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
-/home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java:74: error: text blocks are not supported in -source 8
-                String[] parts = res.split("\s+");
-                                             ^
-  (use -source 15 or higher to enable text blocks)
+/home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java:364: error: method does not override or implement a method from a supertype
+    @Override
+    ^
+Note: /home/runner/work/telefony-afefe.github.io/telefony-afefe.github.io/app/src/main/java/eg/afefe/keyboard/SettingsActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
 1 error
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:88)
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:49)
@@ -247,6 +250,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 29s
+BUILD FAILED in 52s
 28 actionable tasks: 28 executed
 EXIT=1
