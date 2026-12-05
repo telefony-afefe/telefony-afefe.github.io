@@ -336,6 +336,7 @@ jobs:
 
               @Override
               public boolean performAccessibilityAction(int action, Bundle args) {
+                  if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) android.util.Log.i("KB", "a11yfocus " + key.desc);
                   int i = action - ACT_BASE;
                   if (key.alts != null && i >= 0 && i < key.alts.length) {
                       svc.feedback(this);
@@ -1524,6 +1525,20 @@ jobs:
                   col.addView(status);
                   refreshStatus();
 
+                  TextView htap = text("طريقة الضغط على الحروف", 24, true);
+                  htap.setAccessibilityHeading(true);
+                  col.addView(htap);
+                  final boolean dbl = prefs.tapDouble();
+                  col.addView(btn("الحالي: " + (dbl ? "ضغطتين" : "ضغطة واحدة") + ". اضغط للتغيير",
+                          "طريقة الضغط على الحروف. الحالي: " + (dbl ? "ضغطتين" : "ضغطة واحدة") + ". الاختيارين: ضغطة واحدة، أو ضغطتين. اضغط للتغيير", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          prefs.setTapDouble(!prefs.tapDouble());
+                          fill();
+                          say(prefs.tapDouble() ? "بقت ضغطتين. المس الحرف واضغط ضغطتين" : "بقت ضغطة واحدة. المس الحرف وارفع صباعك فيتكتب");
+                      }
+                  }));
+                  col.addView(text("ضغطة واحدة: لما TalkBack شغال، تلمس الحرف وترفع صباعك فيتكتب. ضغطتين: زي TalkBack العادي، تلمس الحرف وتضغط ضغطتين.", 18, false));
+
                   TextView h1 = text("التفعيل", 24, true);
                   h1.setAccessibilityHeading(true);
                   col.addView(h1);
@@ -1556,16 +1571,6 @@ jobs:
                           say(prefs.mirror() ? "الحروف اتعكست" : "الحروف رجعت زي الأول");
                       }
                   }));
-                  final boolean dbl = prefs.tapDouble();
-                  col.addView(btn("طريقة تفعيل الزرار: " + (dbl ? "ضغطتين" : "ضغطة واحدة") + ". اضغط للتغيير",
-                          "طريقة تفعيل الزرار " + (dbl ? "ضغطتين" : "ضغطة واحدة") + ". اضغط للتغيير", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          prefs.setTapDouble(!prefs.tapDouble());
-                          fill();
-                          say(prefs.tapDouble() ? "الزرار بيتفعل بضغطتين" : "الزرار بيتفعل بضغطة واحدة");
-                      }
-                  }));
-                  col.addView(text("ضغطة واحدة: لما TalkBack شغال، تلمس الحرف وترفع صباعك فيتكتب. ضغطتين: زي TalkBack العادي، تلمس الحرف وتضغط ضغطتين.", 18, false));
                   final boolean vsp = prefs.voiceSpeak();
                   col.addView(btn("تنبيه زرار تكلم: " + (vsp ? "كلام" : "صوت بيب") + ". اضغط للتغيير",
                           "تنبيه زرار تكلم " + (vsp ? "كلام" : "صوت بيب") + ". اضغط للتغيير", new View.OnClickListener() {
@@ -1816,22 +1821,21 @@ jobs:
                           phase += 2 * Math.PI * f / SR;
                           x = Math.sin(phase) * Math.exp(-t * 28) * 0.8;
                       } else if (kind == 8) {
-                          double sq = Math.sin(2 * Math.PI * 1800 * t) >= 0 ? 1 : -1;
-                          x = sq * Math.exp(-t * 90) * 0.35;
+                                          x = (Math.sin(2 * Math.PI * 1200 * t) + 0.3 * Math.sin(2 * Math.PI * 2400 * t)) * Math.exp(-t * 110) * 0.5;
                       } else if (kind == 9) {
-                          x = (Math.sin(2 * Math.PI * 880 * t) + 0.5 * Math.sin(2 * Math.PI * 2217 * t) + 0.25 * Math.sin(2 * Math.PI * 3520 * t)) * Math.exp(-t * 16) * 0.5;
+                          x = (Math.sin(2 * Math.PI * 880 * t) + 0.5 * Math.sin(2 * Math.PI * 1320 * t) + 0.2 * Math.sin(2 * Math.PI * 1760 * t)) * Math.exp(-t * 16) * 0.5;
                       } else if (kind == 10) {
-                          x = (Math.sin(2 * Math.PI * 3200 * t) + 0.7 * Math.sin(2 * Math.PI * 4900 * t)) * Math.exp(-t * 110) * 0.5;
+                          x = (Math.sin(2 * Math.PI * 1568 * t) + 0.5 * Math.sin(2 * Math.PI * 2349 * t)) * Math.exp(-t * 60) * 0.45;
                       } else if (kind == 11) {
                           double f = 80 + 140 * Math.exp(-t * 45);
                           phase += 2 * Math.PI * f / SR;
                           x = Math.sin(phase) * Math.exp(-t * 28) * 0.95;
                       } else if (kind == 12) {
                           double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
-                          x = Math.sin(2 * Math.PI * 1500 * t + 3 * Math.sin(2 * Math.PI * 30 * t)) * w * 0.55;
+                          x = Math.sin(2 * Math.PI * (1000 + 250 * t / 0.1) * t) * w * 0.5;
                       } else if (kind == 13) {
                           double tt = t < 0.012 ? t : t - 0.012;
-                          x = (rnd.nextDouble() * 2 - 1) * Math.exp(-tt * 500) * 0.5 + Math.sin(2 * Math.PI * (t < 0.012 ? 1200 : 700) * tt) * Math.exp(-tt * 200) * 0.5;
+                          x = (rnd.nextDouble() * 2 - 1) * Math.exp(-tt * 600) * 0.12 + Math.sin(2 * Math.PI * (t < 0.012 ? 1000 : 780) * tt) * Math.exp(-tt * 110) * 0.6;
                       } else if (kind == 100) {
                           double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
                           x = (Math.sin(2 * Math.PI * 1320 * t) + Math.sin(2 * Math.PI * 1760 * t)) * w * 0.5;
@@ -1839,6 +1843,7 @@ jobs:
                           double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
                           x = (Math.sin(2 * Math.PI * 523 * t) + 0.3 * Math.sin(2 * Math.PI * 1046 * t)) * w * 0.55;
                       }
+                      if (kind >= 7 && kind != 100) x *= Math.min(1.0, t / 0.002);
                       if (x > 1) x = 1;
                       if (x < -1) x = -1;
                       d[i] = (short) (x * 30000);
@@ -2306,11 +2311,12 @@ jobs:
               return find(dump(), 'شين')
           def run_case(tag, fn):
               sh('logcat', '-c')
-              b0 = n_of(tb_field())
+              r0 = tb_field()
+              b0 = n_of(r0)
               fn()
               time.sleep(2.5)
               b1 = n_of(tb_field())
-              print('E2_CASE', tag, 'ADDED', b1 - b0, 'LOG', [l.strip()[-40:] for l in kblog('click') + kblog('lift') + kblog('hover act')][-8:], flush=True)
+              print('E2_CASE', tag, 'RAW', repr(r0), repr(tb_field()), 'ADDED', b1 - b0, 'LOG', [l.strip()[-40:] for l in kblog('click') + kblog('lift') + kblog('hover act')][-8:], flush=True)
           def one_tap():
               tapxy(keyp(), 0.5)
           def dbl(gap):
@@ -2322,6 +2328,31 @@ jobs:
           def hold():
               p = keyp()
               sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
+          # ---------- PART E3: swipe focus order under TalkBack ----------
+          def focus_seq():
+              return [l.split('a11yfocus ')[-1].strip() for l in kblog('a11yfocus')]
+          sh('logcat', '-c')
+          pp = find(dump(), 'ضاد') or find(dump(), 'شين')
+          tapxy(pp, 1.5)
+          print('SW_START', focus_seq()[-3:], flush=True)
+          seq = []
+          for i in range(16):
+              before_n = len(focus_seq())
+              sh('shell', 'input', 'swipe', '60', '300', '260', '300', '120')
+              time.sleep(1.2)
+              fs = focus_seq()
+              seq.append(fs[before_n:] or ['(none)'])
+          print('SW_RIGHT_SEQ', [x[-1] for x in seq], flush=True)
+          print('SW_RIGHT_MULTI', [x for x in seq if len(x) > 1], flush=True)
+          seq = []
+          for i in range(8):
+              before_n = len(focus_seq())
+              sh('shell', 'input', 'swipe', '260', '300', '60', '300', '120')
+              time.sleep(1.2)
+              fs = focus_seq()
+              seq.append(fs[before_n:] or ['(none)'])
+          print('SW_LEFT_SEQ', [x[-1] for x in seq], flush=True)
+          print('SW_REBUILDS', len(kblog('rebuild')), flush=True)
           print('E2_START_TEXT', repr(tb_field()), flush=True)
           run_case('SINGLE_one_touch', one_tap)
           run_case('SINGLE_dbltap_gap0', dbl(0.0))
