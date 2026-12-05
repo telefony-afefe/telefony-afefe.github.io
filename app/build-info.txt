@@ -1,4 +1,4 @@
-package: name='eg.afefe.announcer' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+package: name='eg.afefe.announcer' versionCode='2' versionName='2.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 targetSdkVersion:'34'
 uses-permission: name='android.permission.READ_CONTACTS'
 
@@ -12,5 +12,11 @@ OK   زائد واحد أربعة واحد ، خمسة خمسة خمسة ، خم
 OK   أحمد_علي_شغل
 ALL PASS
 
--rw-r--r-- 1 runner runner 20057 Dec  4 17:22 app-out/telefony.apk
-ca3c46c35be6fe9a231125fa7674e5acfd40eaa2f05543f87d67e03509400c88  app-out/telefony.apk
+--- signature ---
+V2 Signer: certificate DN: CN=Afefe Apps, O=Afefe, C=EG
+V2 Signer: certificate SHA-256 digest: 87a4612d36637f226e0e15d0f81e5b9c8ed0c82b95495d49bdab8674a9941fe9
+V2 Signer: certificate SHA-1 digest: 9d01af6290504879f63caafa8efad79429149cfe
+V2 Signer: certificate MD5 digest: f29bdfc4468065b1ef9be7838f7d0e24
+
+-rw-r--r-- 1 runner runner 32713 Dec  5 04:19 app-out/telefony.apk
+88b79cf8dbf48a7918b3e225795f263e3526b5b0180ac1366ec0eb6d2879a118  app-out/telefony.apk
