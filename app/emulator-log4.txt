@@ -1,0 +1,24 @@
++ adb wait-for-device
++ adb install -r app/telefony.apk
+Performing Streamed Install
+Success
++ adb shell pm grant eg.afefe.announcer android.permission.READ_CONTACTS
++ python3 emuui4.py
+SCREEN 320 640
+MAIN ['4:40\u202f', 'مُعلن المتصل', 'مُعلن المتصل', 'الأسماء: مسموح. الإعلان: لسه مش متفعل.', 'جرّب الإعلان', 'الإعدادات: اختيار صوت الإعلان', 'الخطوة 1: السماح بقراءة أسماء الأصدقاء']
+OPENED_SETTINGS True
+P0 ['4:40\u202f', 'الإعدادات', 'الإعدادات', 'جرّب الصوت', 'جرّب اسم إنجليزي', 'فتح إعدادات النطق في الموبايل', 'استخدم صوت الموبايل الافتراضي']
+P1 ['4:40\u202f', 'الإعدادات', 'فتح إعدادات النطق في الموبايل', 'استخدم صوت الموبايل الافتراضي', 'محركات النطق المتثبتة', 'المحرك: Speech Services by Google', 'الأصوات (عربي وإنجليزي)', 'العربية، ar-language']
+P2 ['4:41\u202f', 'الإعدادات', 'الأصوات (عربي وإنجليزي)', 'العربية، ar-language', 'العربية، ar-xa-x-ard-network، بيحتاج إنترنت', 'العربية، ar-xa-x-are-local', 'العربية، ar-xa-x-arc-local', 'العربية، ar-xa-x-ard-local']
+P3 ['4:41\u202f', 'الإعدادات', 'العربية، ar-xa-x-arc-local', 'العربية، ar-xa-x-ard-local', 'العربية، ar-xa-x-arz-local', 'العربية، ar-xa-x-are-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arz-network، بيحتاج إنترنت']
+P4 ['4:41\u202f', 'الإعدادات', 'العربية، ar-xa-x-are-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arz-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arc-network، بيحتاج إنترنت', 'الإنجليزية (أستراليا)، en-AU-language', 'الإنجليزية (الولايات المتحدة)، en-us-x-tpf-local']
+ALL_TEXTS ['4:40\u202f', 'الإعدادات', 'جرّب الصوت', 'جرّب اسم إنجليزي', 'فتح إعدادات النطق في الموبايل', 'استخدم صوت الموبايل الافتراضي', 'محركات النطق المتثبتة', 'المحرك: Speech Services by Google', 'الأصوات (عربي وإنجليزي)', 'العربية، ar-language', '4:41\u202f', 'العربية، ar-xa-x-ard-network، بيحتاج إنترنت', 'العربية، ar-xa-x-are-local', 'العربية، ar-xa-x-arc-local', 'العربية، ar-xa-x-ard-local', 'العربية، ar-xa-x-arz-local', 'العربية، ar-xa-x-are-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arz-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arc-network، بيحتاج إنترنت', 'الإنجليزية (أستراليا)، en-AU-language', 'الإنجليزية (الولايات المتحدة)، en-us-x-tpf-local']
+ENGINE_LINES ['المحرك: Speech Services by Google']
+VOICE_LINES ['العربية، ar-language', 'العربية، ar-xa-x-ard-network، بيحتاج إنترنت', 'العربية، ar-xa-x-are-local', 'العربية، ar-xa-x-arc-local', 'العربية، ar-xa-x-ard-local', 'العربية، ar-xa-x-arz-local', 'العربية، ar-xa-x-are-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arz-network، بيحتاج إنترنت', 'العربية، ar-xa-x-arc-network، بيحتاج إنترنت', 'الإنجليزية (أستراليا)، en-AU-language', 'الإنجليزية (الولايات المتحدة)، en-us-x-tpf-local']
+NOTES []
+CAND [(160, 119, 'العربية، ar-xa-x-are-network، بيحتاج إنترنت'), (160, 237, 'العربية، ar-xa-x-arz-network، بيحتاج إنترنت'), (160, 371, 'العربية، ar-xa-x-arc-network، بيحتاج إنترنت')]
+AFTER_PICK []
+SAMPLE_BTN (160, 347)
+AFTER_PICK_SAMPLE REQ=1 SPK=1
+LOGLINES ['12-05 04:41:32.567  2918  2918 I Announcer: request: ماما بيتصل بيك', '12-05 04:41:33.019  2918  2918 I Announcer: speak: ماما بيتصل بيك']
+DONE
