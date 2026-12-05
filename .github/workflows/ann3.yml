@@ -1,0 +1,874 @@
+name: build-ann3
+on:
+  push:
+    paths:
+      - '.github/workflows/ann3.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: write project
+        run: |
+          mkdir -p app
+          cat > settings.gradle <<'EOF_X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'announcer'
+          include ':app'
+          EOF_X
+          cat > build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_X
+          cat > gradle.properties <<'EOF_X'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_X
+          mkdir -p app/src/main
+          cat > app/build.gradle <<'EOF_X'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'eg.afefe.announcer'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'eg.afefe.announcer'
+                  minSdk 29
+                  targetSdk 34
+                  versionCode 2
+                  versionName '2.0'
+              }
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv('KS_FILE') ?: 'nokey.jks')
+                      storePassword System.getenv('KS_PASS')
+                      keyAlias 'afefe'
+                      keyPassword System.getenv('KS_PASS')
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.release
+                  }
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF_X
+          mkdir -p app/src/main/java/eg/afefe/announcer
+          cat > app/src/main/AndroidManifest.xml <<'EOF_X'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
+              </queries>
+              <application
+                  android:label="مُعلن المتصل"
+                  android:allowBackup="false"
+                  android:supportsRtl="true">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <activity android:name=".SettingsActivity" android:exported="false" />
+                      <service
+                      android:name=".ScreenService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_SCREENING_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.telecom.CallScreeningService" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF_X
+          cat > app/src/main/java/eg/afefe/announcer/Fmt.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          public class Fmt {
+              static final String[] D = {"صفر","واحد","اتنين","تلاتة","أربعة","خمسة","ستة","سبعة","تمانية","تسعة"};
+
+              public static String spellNumber(String raw) {
+                  String n = raw.replaceAll("[^0-9+]", "");
+                  if (n.startsWith("+20")) n = "0" + n.substring(3);
+                  else if (n.startsWith("0020")) n = "0" + n.substring(4);
+                  boolean plus = n.startsWith("+");
+                  n = n.replace("+", "");
+                  StringBuilder sb = new StringBuilder();
+                  if (plus) sb.append("زائد ");
+                  for (int i = 0; i < n.length(); i++) {
+                      if (i > 0) sb.append(i % 3 == 0 ? " ، " : " ");
+                      sb.append(D[n.charAt(i) - '0']);
+                  }
+                  return sb.toString().trim();
+              }
+
+              public static String text(String name, String number) {
+                  if (number == null || number.replaceAll("[^0-9]", "").length() == 0) {
+                      if (name != null && name.length() > 0) return name + " بيتصل بيك";
+                      return "اتصال من رقم مخفي";
+                  }
+                  if (name != null && name.trim().length() > 0) return name.trim() + " بيتصل بيك";
+                  return "اتصال من رقم " + spellNumber(number);
+              }
+
+              public static String safeFileName(String name) {
+                  return name.trim().replaceAll("[^\\p{L}\\p{N}]+", "_").replaceAll("^_+|_+$", "");
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/announcer/Announcer.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.media.AudioAttributes;
+          import android.media.MediaPlayer;
+          import android.speech.tts.TextToSpeech;
+          import android.speech.tts.Voice;
+          import android.util.Log;
+          import java.io.File;
+          import java.util.Locale;
+
+          public class Announcer {
+              static TextToSpeech tts;
+              static boolean ready = false;
+              static boolean arabic = false;
+              static String pending = null;
+              static MediaPlayer mp;
+
+              static AudioAttributes attrs() {
+                  return new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                          .build();
+              }
+
+              public static synchronized void reset() {
+                  if (tts != null) {
+                      try { tts.shutdown(); } catch (Exception e) { }
+                  }
+                  tts = null;
+                  ready = false;
+                  pending = null;
+              }
+
+              public static synchronized void speak(Context c, String text) {
+                  final Context app = c.getApplicationContext();
+                  Log.i("Announcer", "request: " + text);
+                  if (tts != null && ready) {
+                      doSpeak(text);
+                      return;
+                  }
+                  pending = text;
+                  if (tts == null) {
+                      final SharedPreferences p = app.getSharedPreferences("announcer", 0);
+                      final String eng = p.getString("engine", null);
+                      TextToSpeech.OnInitListener l = new TextToSpeech.OnInitListener() {
+                          @Override
+                          public void onInit(int status) {
+                              synchronized (Announcer.class) {
+                                  if (status != TextToSpeech.SUCCESS) {
+                                      Log.e("Announcer", "tts init failed " + status + " engine=" + eng);
+                                      String again = pending;
+                                      tts = null;
+                                      ready = false;
+                                      if (eng != null) {
+                                          p.edit().remove("engine").remove("voice").apply();
+                                          if (again != null) speak(app, again);
+                                      }
+                                      return;
+                                  }
+                                  tts.setAudioAttributes(attrs());
+                                  boolean set = false;
+                                  String vn = p.getString("voice", null);
+                                  if (vn != null) {
+                                      try {
+                                          for (Voice v : tts.getVoices()) {
+                                              if (v.getName().equals(vn)) {
+                                                  int r = tts.setVoice(v);
+                                                  set = r >= 0;
+                                                  arabic = "ar".equals(v.getLocale().getLanguage());
+                                                  break;
+                                              }
+                                          }
+                                      } catch (Exception e) {
+                                          Log.e("Announcer", "setVoice failed", e);
+                                      }
+                                  }
+                                  if (!set) {
+                                      int r = tts.setLanguage(new Locale("ar", "EG"));
+                                      if (r < 0) r = tts.setLanguage(new Locale("ar"));
+                                      arabic = r >= 0;
+                                  }
+                                  ready = true;
+                                  Log.i("Announcer", "ready arabic=" + arabic + " engine=" + eng);
+                                  if (pending != null) {
+                                      doSpeak(pending);
+                                      pending = null;
+                                  }
+                              }
+                          }
+                      };
+                      if (eng != null) tts = new TextToSpeech(app, l, eng);
+                      else tts = new TextToSpeech(app, l);
+                  }
+              }
+
+              static void doSpeak(String text) {
+                  Log.i("Announcer", "speak: " + text);
+                  tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "call");
+              }
+
+              public static boolean playClip(Context c, String name) {
+                  try {
+                      File dir = new File(c.getExternalFilesDir(null), "clips");
+                      String base = Fmt.safeFileName(name);
+                      String[] ext = {".mp3", ".m4a", ".ogg", ".wav"};
+                      for (String e : ext) {
+                          File f = new File(dir, base + e);
+                          if (f.exists()) {
+                              if (mp != null) { try { mp.release(); } catch (Exception x) { } }
+                              mp = new MediaPlayer();
+                              mp.setAudioAttributes(attrs());
+                              mp.setDataSource(f.getAbsolutePath());
+                              mp.prepare();
+                              mp.start();
+                              Log.i("Announcer", "clip: " + f.getName());
+                              return true;
+                          }
+                      }
+                  } catch (Exception e) {
+                      Log.e("Announcer", "clip failed", e);
+                  }
+                  return false;
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/announcer/SettingsActivity.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ResolveInfo;
+          import android.graphics.Typeface;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.speech.tts.TextToSpeech;
+          import android.speech.tts.Voice;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import java.util.ArrayList;
+          import java.util.List;
+          import java.util.Locale;
+
+          public class SettingsActivity extends Activity {
+              static final String NO_AR = "مفيش صوت عربي متثبت على الموبايل. عشان تضيفه: اضغط زرار فتح إعدادات النطق، اختار محرك النطق، وبعدين اضغط الإعدادات أو تثبيت بيانات الصوت، واختار اللغة العربية وحمّل الصوت. وبعدها ارجع هنا.";
+              SharedPreferences prefs;
+              TextView status;
+              LinearLayout engines, voices;
+              TextToSpeech probe;
+
+              Button btn(String label, View.OnClickListener l) {
+                  Button b = new Button(this);
+                  b.setText(label);
+                  b.setTextSize(22);
+                  b.setTypeface(Typeface.DEFAULT_BOLD);
+                  b.setAllCaps(false);
+                  b.setMinHeight((int) (90 * getResources().getDisplayMetrics().density));
+                  b.setOnClickListener(l);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, 12, 0, 12);
+                  b.setLayoutParams(p);
+                  return b;
+              }
+
+              TextView head(String t) {
+                  TextView h = new TextView(this);
+                  h.setText(t);
+                  h.setTextSize(26);
+                  h.setTypeface(Typeface.DEFAULT_BOLD);
+                  h.setGravity(Gravity.RIGHT);
+                  h.setPadding(0, 28, 0, 8);
+                  h.setAccessibilityHeading(true);
+                  return h;
+              }
+
+              TextView note(String t) {
+                  TextView h = new TextView(this);
+                  h.setText(t);
+                  h.setTextSize(21);
+                  h.setGravity(Gravity.RIGHT);
+                  h.setPadding(0, 8, 0, 8);
+                  return h;
+              }
+
+              void say(String t) {
+                  status.setText(t);
+                  status.announceForAccessibility(t);
+              }
+
+              @Override
+              protected void onCreate(Bundle s) {
+                  super.onCreate(s);
+                  setTitle("الإعدادات");
+                  prefs = getSharedPreferences("announcer", 0);
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  root.setPadding(32, 32, 32, 32);
+                  TextView t = new TextView(this);
+                  t.setText("الإعدادات");
+                  t.setTextSize(30);
+                  t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setGravity(Gravity.RIGHT);
+                  t.setAccessibilityHeading(true);
+                  root.addView(t);
+                  status = new TextView(this);
+                  status.setTextSize(21);
+                  status.setGravity(Gravity.RIGHT);
+                  status.setPadding(0, 12, 0, 12);
+                  status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                  root.addView(status);
+
+                  root.addView(btn("جرّب الصوت", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(SettingsActivity.this, Fmt.text("ماما", "+201012345678"));
+                          say("بقول: ماما بيتصل بيك");
+                      }
+                  }));
+                  root.addView(btn("جرّب اسم إنجليزي", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(SettingsActivity.this, Fmt.text("John Smith", "+201012345678"));
+                          say("بقول: John Smith بيتصل بيك");
+                      }
+                  }));
+                  root.addView(btn("فتح إعدادات النطق في الموبايل", new View.OnClickListener() {
+                      public void onClick(View v) { openSystemTts(); }
+                  }));
+                  root.addView(btn("استخدم صوت الموبايل الافتراضي", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          prefs.edit().remove("engine").remove("voice").apply();
+                          Announcer.reset();
+                          say("رجعت لصوت الموبايل الافتراضي");
+                          loadEngines();
+                          loadVoices();
+                      }
+                  }));
+                  root.addView(head("محركات النطق المتثبتة"));
+                  engines = new LinearLayout(this);
+                  engines.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(engines);
+                  root.addView(head("الأصوات (عربي وإنجليزي)"));
+                  voices = new LinearLayout(this);
+                  voices.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(voices);
+                  root.addView(btn("رجوع", new View.OnClickListener() {
+                      public void onClick(View v) { finish(); }
+                  }));
+                  sv.addView(root);
+                  setContentView(sv);
+                  loadEngines();
+                  loadVoices();
+              }
+
+              String selectedEngine() {
+                  String e = prefs.getString("engine", null);
+                  if (e != null) return e;
+                  try { return Settings.Secure.getString(getContentResolver(), "tts_default_synth"); } catch (Exception x) { return null; }
+              }
+
+              void loadEngines() {
+                  engines.removeAllViews();
+                  PackageManager pm = getPackageManager();
+                  List<ResolveInfo> l = new ArrayList<ResolveInfo>();
+                  try { l = pm.queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0); } catch (Exception e) { }
+                  if (l.isEmpty()) {
+                      engines.addView(note("مش لاقي محركات نطق. افتح إعدادات النطق في الموبايل."));
+                      return;
+                  }
+                  String sel = selectedEngine();
+                  for (ResolveInfo ri : l) {
+                      final String pkg = ri.serviceInfo.packageName;
+                      final String label = String.valueOf(ri.loadLabel(pm));
+                      boolean on = pkg.equals(sel);
+                      engines.addView(btn((on ? "✔ " : "") + "المحرك: " + label + (on ? "، مختار" : ""), new View.OnClickListener() {
+                          public void onClick(View v) {
+                              prefs.edit().putString("engine", pkg).remove("voice").apply();
+                              Announcer.reset();
+                              say("اخترت المحرك " + label);
+                              loadEngines();
+                              loadVoices();
+                          }
+                      }));
+                  }
+              }
+
+              void loadVoices() {
+                  voices.removeAllViews();
+                  voices.addView(note("جاري تحميل الأصوات..."));
+                  if (probe != null) { try { probe.shutdown(); } catch (Exception e) { } probe = null; }
+                  TextToSpeech.OnInitListener l = new TextToSpeech.OnInitListener() {
+                      public void onInit(final int status) {
+                          runOnUiThread(new Runnable() {
+                              public void run() { fillVoices(status); }
+                          });
+                      }
+                  };
+                  String eng = selectedEngine();
+                  try {
+                      if (eng != null) probe = new TextToSpeech(this, l, eng);
+                      else probe = new TextToSpeech(this, l);
+                  } catch (Exception e) {
+                      voices.removeAllViews();
+                      voices.addView(note("حصلت مشكلة في تحميل الأصوات. جرّب فتح إعدادات النطق في الموبايل."));
+                  }
+              }
+
+              void fillVoices(int st) {
+                  voices.removeAllViews();
+                  if (st != TextToSpeech.SUCCESS || probe == null) {
+                      voices.addView(note("المحرك ده مش شغال. اختار محرك تاني أو افتح إعدادات النطق."));
+                      say("المحرك ده مش شغال");
+                      return;
+                  }
+                  List<Voice> ar = new ArrayList<Voice>();
+                  List<Voice> en = new ArrayList<Voice>();
+                  try {
+                      if (probe.getVoices() != null) {
+                          for (Voice v : probe.getVoices()) {
+                              String lang = v.getLocale().getLanguage();
+                              if ("ar".equals(lang)) ar.add(v);
+                              else if ("en".equals(lang)) en.add(v);
+                          }
+                      }
+                  } catch (Exception e) { }
+                  String saved = prefs.getString("voice", null);
+                  if (ar.isEmpty()) {
+                      voices.addView(note(NO_AR));
+                      say("مفيش صوت عربي متثبت");
+                  }
+                  List<Voice> all = new ArrayList<Voice>(ar);
+                  all.addAll(en);
+                  if (all.isEmpty()) {
+                      voices.addView(note("المحرك ده مفيهوش أصوات عربي أو إنجليزي ظاهرة."));
+                  }
+                  int n = 0;
+                  for (Voice v : all) {
+                      if (n++ >= 40) break;
+                      final String name = v.getName();
+                      final String label = v.getLocale().getDisplayName(new Locale("ar")) + "، " + name
+                              + (v.isNetworkConnectionRequired() ? "، بيحتاج إنترنت" : "");
+                      boolean on = name.equals(saved);
+                      voices.addView(btn((on ? "✔ " : "") + label + (on ? "، مختار" : ""), new View.OnClickListener() {
+                          public void onClick(View view) {
+                              SharedPreferences.Editor ed = prefs.edit().putString("voice", name);
+                              String se = selectedEngine();
+                              if (se != null) ed.putString("engine", se);
+                              ed.apply();
+                              Announcer.reset();
+                              say("اخترت الصوت: " + label + ". اضغط جرّب الصوت عشان تسمعه");
+                              fillVoices(TextToSpeech.SUCCESS);
+                          }
+                      }));
+                  }
+              }
+
+              void openSystemTts() {
+                  String[] acts = {"com.android.settings.TTS_SETTINGS", "android.settings.TTS_SETTINGS"};
+                  for (String a : acts) {
+                      try {
+                          startActivity(new Intent(a));
+                          return;
+                      } catch (Exception e) { }
+                  }
+                  try {
+                      startActivity(new Intent(Settings.ACTION_SETTINGS));
+                      say("مقدرتش أفتح إعدادات النطق مباشرة. فتحت الإعدادات العامة. دور على النطق أو تحويل النص إلى كلام");
+                  } catch (Exception e) {
+                      say("مقدرتش أفتح الإعدادات");
+                  }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  super.onDestroy();
+                  if (probe != null) { try { probe.shutdown(); } catch (Exception e) { } probe = null; }
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/announcer/MainActivity.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.app.role.RoleManager;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.graphics.Typeface;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          public class MainActivity extends Activity {
+              TextView status;
+
+              Button btn(String label, View.OnClickListener l) {
+                  Button b = new Button(this);
+                  b.setText(label);
+                  b.setTextSize(24);
+                  b.setTypeface(Typeface.DEFAULT_BOLD);
+                  b.setAllCaps(false);
+                  b.setMinHeight((int) (110 * getResources().getDisplayMetrics().density));
+                  b.setOnClickListener(l);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, 16, 0, 16);
+                  b.setLayoutParams(p);
+                  return b;
+              }
+
+              @Override
+              protected void onCreate(Bundle s) {
+                  super.onCreate(s);
+                  setTitle("مُعلن المتصل");
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                  root.setPadding(32, 32, 32, 32);
+                  TextView t = new TextView(this);
+                  t.setText("مُعلن المتصل");
+                  t.setTextSize(30);
+                  t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setGravity(Gravity.RIGHT);
+                  t.setContentDescription("مُعلن المتصل");
+                  root.addView(t);
+                  status = new TextView(this);
+                  status.setTextSize(22);
+                  status.setPadding(0, 16, 0, 16);
+                  status.setGravity(Gravity.RIGHT);
+                  status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
+                  root.addView(status);
+
+                  root.addView(btn("جرّب الإعلان", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(MainActivity.this, Fmt.text("ماما", "+201012345678"));
+                          say("بقول: ماما بيتصل بيك");
+                          new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                              public void run() {
+                                  if (!Announcer.arabic) {
+                                      say("تنبيه: مفيش صوت عربي متثبت على الموبايل. افتح الإعدادات من الزرار اللي تحت عشان تظبط الصوت.");
+                                  }
+                              }
+                          }, 2500);
+                      }
+                  }));
+                  root.addView(btn("الإعدادات: اختيار صوت الإعلان", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+                      }
+                  }));
+
+                  root.addView(btn("الخطوة 1: السماح بقراءة أسماء الأصدقاء", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1);
+                      }
+                  }));
+                  root.addView(btn("الخطوة 2: تفعيل إعلان المتصل", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          RoleManager rm = (RoleManager) getSystemService(ROLE_SERVICE);
+                          if (rm == null || !rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+                              say("الموبايل ده مش بيدعم تفعيل الإعلان من جوه التطبيق");
+                              return;
+                          }
+                          if (rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                              say("الإعلان متفعل بالفعل");
+                              return;
+                          }
+                          startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 2);
+                      }
+                  }));
+                  root.addView(btn("الخطوة 3: جرّب صوت اسم صديق", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(MainActivity.this, Fmt.text("ماما", "+201012345678"));
+                          say("بقول: ماما بيتصل بيك");
+                      }
+                  }));
+                  root.addView(btn("الخطوة 4: جرّب صوت رقم غير محفوظ", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          Announcer.speak(MainActivity.this, Fmt.text(null, "+201012345678"));
+                          say("بقول رقم غير محفوظ");
+                      }
+                  }));
+                  root.addView(btn("الخطوة 5: إعدادات البطارية، اختار التطبيق وخليه بدون قيود", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                      }
+                  }));
+                  sv.addView(root);
+                  setContentView(sv);
+              }
+
+              void say(String t) {
+                  status.setText(t);
+                  status.announceForAccessibility(t);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  refresh();
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+                  refresh();
+              }
+
+              @Override
+              protected void onActivityResult(int rc, int res, Intent d) {
+                  refresh();
+              }
+
+              void refresh() {
+                  boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+                  RoleManager rm = (RoleManager) getSystemService(ROLE_SERVICE);
+                  boolean role = rm != null && rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
+                          && rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
+                  String t = "الأسماء: " + (contacts ? "مسموح" : "لسه مش مسموح")
+                          + ". الإعلان: " + (role ? "متفعل" : "لسه مش متفعل") + ".";
+                  status.setText(t);
+                  status.setContentDescription(t);
+              }
+          }
+          EOF_X
+          cat > app/src/main/java/eg/afefe/announcer/ScreenService.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.provider.ContactsContract;
+          import android.telecom.Call;
+          import android.telecom.CallScreeningService;
+          import android.util.Log;
+
+          public class ScreenService extends CallScreeningService {
+              @Override
+              public void onScreenCall(Call.Details details) {
+                  // 1) Always allow the call first. Never block or delay.
+                  respondToCall(details, new CallResponse.Builder().build());
+                  try {
+                      if (details.getCallDirection() != Call.Details.DIRECTION_INCOMING) return;
+                      Uri h = details.getHandle();
+                      String num = h != null ? h.getSchemeSpecificPart() : null;
+                      String name = null;
+                      if (num != null && num.length() > 0
+                              && checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                          name = lookup(num);
+                      }
+                      Log.i("ScreenService", "incoming, known=" + (name != null));
+                      if (name != null && Announcer.playClip(this, name)) return;
+                      String text = Fmt.text(name, num);
+                      Log.i("ScreenService", "text=" + text);
+                      Announcer.speak(this, text);
+                  } catch (Exception e) {
+                      Log.e("ScreenService", "announce failed", e);
+                  }
+              }
+
+              String lookup(String num) {
+                  Cursor c = null;
+                  try {
+                      Uri u = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num));
+                      c = getContentResolver().query(u, new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null);
+                      if (c != null && c.moveToFirst()) return c.getString(0);
+                  } catch (Exception e) {
+                      Log.e("ScreenService", "lookup failed", e);
+                  } finally {
+                      if (c != null) c.close();
+                  }
+                  return null;
+              }
+          }
+          EOF_X
+          mkdir -p /tmp/ftest
+          cat > /tmp/ftest/Test.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          public class Test {
+              static int fails = 0;
+              static void eq(String a, String b) {
+                  boolean ok = a.equals(b);
+                  System.out.println((ok ? "OK   " : "FAIL ") + a);
+                  if (!ok) fails++;
+              }
+              public static void main(String[] x) {
+                  eq(Fmt.text("ماما", "+201012345678"), "ماما بيتصل بيك");
+                  eq(Fmt.text(null, "+201012345678"), "اتصال من رقم صفر واحد صفر ، واحد اتنين تلاتة ، أربعة خمسة ستة ، سبعة تمانية");
+                  eq(Fmt.text(null, null), "اتصال من رقم مخفي");
+                  eq(Fmt.text(null, ""), "اتصال من رقم مخفي");
+                  eq(Fmt.text("  ", "0229999999"), "اتصال من رقم صفر اتنين اتنين ، تسعة تسعة تسعة ، تسعة تسعة تسعة ، تسعة");
+                  eq(Fmt.spellNumber("+14155550123"), "زائد واحد أربعة واحد ، خمسة خمسة خمسة ، خمسة صفر واحد ، اتنين تلاتة");
+                  eq(Fmt.safeFileName("أحمد علي (شغل)"), "أحمد_علي_شغل");
+                  System.out.println(fails == 0 ? "ALL PASS" : "FAILURES " + fails);
+                  if (fails > 0) System.exit(1);
+              }
+          }
+          EOF_X
+          cat > /tmp/ftest/Fmt.java <<'EOF_X'
+          package eg.afefe.announcer;
+
+          public class Fmt {
+              static final String[] D = {"صفر","واحد","اتنين","تلاتة","أربعة","خمسة","ستة","سبعة","تمانية","تسعة"};
+
+              public static String spellNumber(String raw) {
+                  String n = raw.replaceAll("[^0-9+]", "");
+                  if (n.startsWith("+20")) n = "0" + n.substring(3);
+                  else if (n.startsWith("0020")) n = "0" + n.substring(4);
+                  boolean plus = n.startsWith("+");
+                  n = n.replace("+", "");
+                  StringBuilder sb = new StringBuilder();
+                  if (plus) sb.append("زائد ");
+                  for (int i = 0; i < n.length(); i++) {
+                      if (i > 0) sb.append(i % 3 == 0 ? " ، " : " ");
+                      sb.append(D[n.charAt(i) - '0']);
+                  }
+                  return sb.toString().trim();
+              }
+
+              public static String text(String name, String number) {
+                  if (number == null || number.replaceAll("[^0-9]", "").length() == 0) {
+                      if (name != null && name.length() > 0) return name + " بيتصل بيك";
+                      return "اتصال من رقم مخفي";
+                  }
+                  if (name != null && name.trim().length() > 0) return name.trim() + " بيتصل بيك";
+                  return "اتصال من رقم " + spellNumber(number);
+              }
+
+              public static String safeFileName(String name) {
+                  return name.trim().replaceAll("[^\\p{L}\\p{N}]+", "_").replaceAll("^_+|_+$", "");
+              }
+          }
+          EOF_X
+      - name: test formatting
+        run: |
+          mkdir -p /tmp/tout
+          javac -encoding UTF-8 -d /tmp/tout /tmp/ftest/Fmt.java /tmp/ftest/Test.java
+          (java -Dfile.encoding=UTF-8 -cp /tmp/tout eg.afefe.announcer.Test || true) > /tmp/test-out.txt 2>&1
+          cat /tmp/test-out.txt
+      - name: build
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          echo "$KS_B64" | base64 -d > $PWD/ks.jks
+          export KS_FILE=$PWD/ks.jks
+          export KS_PASS=$(printf '%s' "$KS_PASS" | tr -d '\r\n')
+          ls -l $KS_FILE
+          gradle assembleDebug --no-daemon --stacktrace
+      - name: publish apk
+        run: |
+          mkdir -p app-out
+          cp app/build/outputs/apk/debug/app-debug.apk app-out/telefony.apk
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging app-out/telefony.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; echo; echo '--- formatting tests ---'; cat /tmp/test-out.txt; echo; echo '--- signature ---'; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs app-out/telefony.apk; echo; ls -l app-out/telefony.apk; sha256sum app-out/telefony.apk) > app-out/build-info.txt 2>&1 || true
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p app
+          cp app-out/telefony.apk app/telefony.apk
+          cp app-out/build-info.txt app/build-info.txt
+
+          git add app/telefony.apk app/build-info.txt
+          git commit -m "Publish announcer 2.0" || echo nothing
+          git pull --rebase
+          git push
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          echo 'aW1wb3J0IHN1YnByb2Nlc3MsIHRpbWUsIHJlLCBvcwppbXBvcnQgeG1sLmV0cmVlLkVsZW1lbnRUcmVlIGFzIEVUCmRlZiBzaCgqYSk6CiAgICByZXR1cm4gc3VicHJvY2Vzcy5ydW4oWydhZGInXStsaXN0KGEpLCBjYXB0dXJlX291dHB1dD1UcnVlLCB0ZXh0PVRydWUpLnN0ZG91dApkZWYgZHVtcCgpOgogICAgc2goJ3NoZWxsJywndWlhdXRvbWF0b3InLCdkdW1wJywnLS13aW5kb3dzJywnL3NkY2FyZC91LnhtbCcpCiAgICB4ID0gc2goJ2V4ZWMtb3V0JywnY2F0JywnL3NkY2FyZC91LnhtbCcpCiAgICB0cnk6IHJldHVybiBFVC5mcm9tc3RyaW5nKHgpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgcHJpbnQoJ0RVTVBGQUlMJywgZSk7IHJldHVybiBOb25lCmRlZiBub2Rlcyhyb290KToKICAgIG91dD1bXQogICAgaWYgcm9vdCBpcyBOb25lOiByZXR1cm4gb3V0CiAgICBmb3IgbiBpbiByb290Lml0ZXIoJ25vZGUnKToKICAgICAgICBiPXJlLm1hdGNoKHInXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdJywgbi5nZXQoJ2JvdW5kcycsJycpKQogICAgICAgIGlmIG5vdCBiOiBjb250aW51ZQogICAgICAgIHgxLHkxLHgyLHkyPVtpbnQodikgZm9yIHYgaW4gYi5ncm91cHMoKV0KICAgICAgICBvdXQuYXBwZW5kKChuLmdldCgndGV4dCcsJycpLCBuLmdldCgnY29udGVudC1kZXNjJywnJyksICh4MSt4MikvLzIsICh5MSt5MikvLzIsIG4uZ2V0KCdjbGFzcycsJycpKSkKICAgIHJldHVybiBvdXQKZGVmIGZpbmQocm9vdCwgc3ViKToKICAgIGZvciB0LGQseCx5LGMgaW4gbm9kZXMocm9vdCk6CiAgICAgICAgaWYgc3ViIGluIHQgb3Igc3ViIGluIGQ6IHJldHVybiAoeCx5LHQpCiAgICByZXR1cm4gTm9uZQpkZWYgdGFwKHJvb3QsIHN1Yik6CiAgICBwPWZpbmQocm9vdCwgc3ViKTsgcHJpbnQoJ1RBUCcsIHN1YiwgcCkKICAgIGlmIHA6IHNoKCdzaGVsbCcsJ2lucHV0JywndGFwJyxzdHIocFswXSksc3RyKHBbMV0pKTsgdGltZS5zbGVlcCgyLjUpCiAgICByZXR1cm4gcApkZWYgbG9nKCk6CiAgICByZXR1cm4gc2goJ2xvZ2NhdCcsJy1kJywnLXMnLCdBbm5vdW5jZXI6SScpCmRlZiBjb3VudHModGFnKToKICAgIGw9bG9nKCkKICAgIHJldHVybiAnUkVRPSVkIFNQSz0lZCBSRUFEWT0lZCAlcycgJSAobC5jb3VudCgncmVxdWVzdDonKSwgbC5jb3VudCgnc3BlYWs6JyksIGwuY291bnQoJ3JlYWR5IGFyYWJpYz0nKSwgdGFnKQpzaCgnc2hlbGwnLCdhbScsJ3N0YXJ0JywnLW4nLCdlZy5hZmVmZS5hbm5vdW5jZXIvLk1haW5BY3Rpdml0eScpOyB0aW1lLnNsZWVwKDQpCnNoKCdsb2djYXQnLCctYycpCnI9ZHVtcCgpCnByaW50KCdNQUlOX1RFWFRTJywgW3QgZm9yIHQsZCx4LHksYyBpbiBub2RlcyhyKSBpZiB0XVs6MTRdKQp0YXAociwn2KzYsdmR2Kgg2KfZhNil2LnZhNin2YYnKTsgdGltZS5zbGVlcCg2KQpwcmludCgnQUZURVJfVFJZJywgY291bnRzKCd0cnknKSkKcj1kdW1wKCk7IHByaW50KCdTVEFUVVNfQUZURVJfVFJZJywgW3QgZm9yIHQsZCx4LHksYyBpbiBub2RlcyhyKSBpZiAn2KjZgtmI2YQnIGluIHQgb3IgJ9iq2YbYqNmK2YcnIGluIHRdKQp0YXAociwn2KfZhNil2LnYr9in2K/Yp9iqJyk7IHRpbWUuc2xlZXAoNSkKcj1kdW1wKCk7IHR4PVt0IGZvciB0LGQseCx5LGMgaW4gbm9kZXMocikgaWYgdF0KcHJpbnQoJ1NFVFRJTkdTX1RFWFRTJywgdHhbOjQ1XSkKc2goJ2xvZ2NhdCcsJy1jJykKdGFwKHIsJ9is2LHZkdioINin2YTYtdmI2KonKTsgdGltZS5zbGVlcCg2KQpwcmludCgnQUZURVJfU0FNUExFJywgY291bnRzKCdzYW1wbGUnKSkKcj1kdW1wKCkKcHJpbnQoJ1NUQVRVU19BRlRFUl9TQU1QTEUnLCBbdCBmb3IgdCxkLHgseSxjIGluIG5vZGVzKHIpIGlmICfYqNmC2YjZhCcgaW4gdF0pCnZwPU5vbmUKZm9yIHQsZCx4LHksYyBpbiBub2RlcyhyKToKICAgIGlmIHQgYW5kICgn2IwnIGluIHQpIGFuZCAoJ2VuJyBpbiB0Lmxvd2VyKCkgb3IgJ2FyJyBpbiB0Lmxvd2VyKCkpIGFuZCAn2KfZhNmF2K3YsdmDJyBub3QgaW4gdCBhbmQgJ9is2LHZkdioJyBub3QgaW4gdCBhbmQgJ9mB2KrYrScgbm90IGluIHQgYW5kICfYp9iz2KrYrtiv2YUnIG5vdCBpbiB0IGFuZCAn2LHYrNmI2LknIG5vdCBpbiB0IGFuZCAn2YXZgdmK2LQnIG5vdCBpbiB0IGFuZCBjLmVuZHN3aXRoKCdCdXR0b24nKToKICAgICAgICB2cD0oeCx5LHQpOyBicmVhawpwcmludCgnVk9JQ0VfQlVUVE9OJywgdnApCmlmIHZwOgogICAgc2goJ3NoZWxsJywnaW5wdXQnLCd0YXAnLHN0cih2cFswXSksc3RyKHZwWzFdKSk7IHRpbWUuc2xlZXAoMykKICAgIHI9ZHVtcCgpOyBwcmludCgnU1RBVFVTX0FGVEVSX1BJQ0snLCBbdCBmb3IgdCxkLHgseSxjIGluIG5vZGVzKHIpIGlmICfYp9iu2KrYsdiqJyBpbiB0XSkKICAgIHNoKCdsb2djYXQnLCctYycpOyB0YXAociwn2KzYsdmR2Kgg2KfZhNi12YjYqicpOyB0aW1lLnNsZWVwKDYpCiAgICBwcmludCgnQUZURVJfUElDS19TQU1QTEUnLCBjb3VudHMoJ3BpY2snKSkKc2goJ2xvZ2NhdCcsJy1jJykKcj1kdW1wKCk7IHRhcChyLCfZgdiq2K0g2KXYudiv2KfYr9in2Kog2KfZhNmG2LfZgicpOyB0aW1lLnNsZWVwKDUpCnByaW50KCdGT0NVU19BRlRFUl9PUEVOX1RUUycsIFtsLnN0cmlwKCkgZm9yIGwgaW4gc2goJ3NoZWxsJywnZHVtcHN5cycsJ3dpbmRvdycpLnNwbGl0KCdcbicpIGlmICdtQ3VycmVudEZvY3VzJyBpbiBsXVs6MV0pCnByaW50KCdMT0dUQUlMJywgbG9nKClbLTE1MDA6XSkK' | base64 -d > emuui.py
+          cat > emu.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          adb install -r app/telefony.apk
+          adb shell pm grant eg.afefe.announcer android.permission.READ_CONTACTS
+          adb shell cmd role add-role-holder --user 0 android.app.role.CALL_SCREENING eg.afefe.announcer
+          adb shell cmd role get-role-holders --user 0 android.app.role.CALL_SCREENING
+          adb shell settings put secure enabled_accessibility_services none
+          python3 emuui.py || echo EMUUI_FAILED
+          adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
+          RID=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | tail -1)
+          echo RID=$RID
+          adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RID --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Mama --bind data2:s:Mama
+          adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RID --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:01012345678 --bind data2:i:2
+          adb logcat -c
+          adb emu gsm call 01012345678
+          sleep 12
+          adb emu gsm cancel 01012345678
+          sleep 3
+          adb emu gsm call 01099999999
+          sleep 12
+          adb emu gsm cancel 01099999999
+          sleep 3
+          adb logcat -d | grep -E "ScreenService|Announcer|CallScreening|TextToSpeech" | head -60
+          EOF_E
+      - name: emulator ui test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emu.sh > emu-out.txt 2>&1
+      - name: publish emulator log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          cp emu-out.txt app/emulator-log.txt || echo "no log" > app/emulator-log.txt
+          git add app/emulator-log.txt
+          git commit -m "Emulator log" || echo nothing
+          git pull --rebase
+          git push
