@@ -1,4 +1,4 @@
-name: build-keyboard-23
+name: build-keyboard-24
 on:
   push:
     paths:
@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard'
                   minSdk 26
                   targetSdk 34
-                  versionCode 5
-                  versionName '2.3'
+                  versionCode 6
+                  versionName '2.4'
               }
               signingConfigs {
                   release {
@@ -71,6 +71,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.VIBRATE" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
               <queries>
                   <intent>
                       <action android:name="android.speech.RecognitionService" />
@@ -120,6 +121,7 @@ jobs:
               public String[] alts;
               public String[] altDescs;
               public boolean repeat;
+              public Runnable hold;
               public boolean special;
               public float weight = 1f;
 
@@ -139,6 +141,11 @@ jobs:
               public Key alts(String[] a, String[] d) {
                   alts = a;
                   altDescs = d;
+                  return this;
+              }
+
+              public Key onHold(Runnable r) {
+                  hold = r;
                   return this;
               }
 
@@ -182,6 +189,8 @@ jobs:
                           h.post(repRun);
                       } else if (key.alts != null) {
                           svc.showAlternates(KeyView.this, key);
+                      } else if (key.hold != null) {
+                          key.hold.run();
                       }
                   }
               };
@@ -212,6 +221,12 @@ jobs:
                           if (gate()) fire();
                       }
                   });
+                  setOnLongClickListener(new View.OnLongClickListener() {
+                      public boolean onLongClick(View v) {
+                          if (key.hold != null) { key.hold.run(); return true; }
+                          return false;
+                      }
+                  });
               }
 
               static StateListDrawable bg(boolean special) {
@@ -229,6 +244,7 @@ jobs:
               }
 
               boolean gate() {
+                  if (svc.touchExploration()) return true;
                   if (svc.prefs == null || !svc.prefs.tapDouble()) return true;
                   long now = android.os.SystemClock.uptimeMillis();
                   if (now - lastTap > 700) {
@@ -255,7 +271,7 @@ jobs:
                           repeating = false;
                           downX = e.getX();
                           downY = e.getY();
-                          if (key.alts != null || key.repeat) h.postDelayed(longRun, key.repeat ? 380 : 400);
+                          if (key.alts != null || key.repeat || key.hold != null) h.postDelayed(longRun, key.repeat ? 380 : 450);
                           return true;
                       case MotionEvent.ACTION_MOVE:
                           if (Math.abs(e.getX() - downX) > getWidth() || Math.abs(e.getY() - downY) > getHeight()) {
@@ -323,6 +339,8 @@ jobs:
           import android.graphics.Typeface;
           import android.inputmethodservice.InputMethodService;
           import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
           import android.speech.RecognitionListener;
           import android.speech.RecognizerIntent;
           import android.speech.SpeechRecognizer;
@@ -495,6 +513,26 @@ jobs:
                   if (word.length() > 0) word.setLength(word.length() - 1);
               }
 
+              void clearAll() {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  int total = 0;
+                  for (int i = 0; i < 40; i++) {
+                      CharSequence b = ic.getTextBeforeCursor(500, 0);
+                      CharSequence a = ic.getTextAfterCursor(500, 0);
+                      int nb = b == null ? 0 : b.length();
+                      int na = a == null ? 0 : a.length();
+                      if (nb == 0 && na == 0) break;
+                      ic.deleteSurroundingText(nb, na);
+                      total += nb + na;
+                      if (nb < 500 && na < 500) break;
+                  }
+                  word.setLength(0);
+                  Log.i("KB", "clearAll removed=" + total);
+                  if (total == 0) announce("مفيش حاجة أمسحها");
+                  else announce("مسحت كل اللي مكتوب");
+              }
+
               void doEnter() {
                   flushWord();
                   EditorInfo ei = getCurrentInputEditorInfo();
@@ -601,10 +639,14 @@ jobs:
                   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, arabic ? "ar-EG" : "en-US");
                   i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
                   i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                  try { rec.startListening(i); } catch (Exception e) { Log.i("KB", "voice: start failed " + e); announce("مش قادر أبدأ التسجيل"); return; }
-                  listening = true;
-                  Log.i("KB", "voice: startListening");
+                  final Intent fi = i;
                   announce("اتكلم دلوقتي");
+                  long wait = touchExploration() ? 1700 : 250;
+                  new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+                      try { rec.startListening(fi); } catch (Exception e) { Log.i("KB", "voice: start failed " + e); announce("مش قادر أبدأ التسجيل"); return; }
+                      listening = true;
+                      Log.i("KB", "voice: startListening");
+                  }}, wait);
               }
 
               @Override
@@ -710,8 +752,8 @@ jobs:
                       col.addView(row(true, 1f, mir(letters("ضصثقفغعهخحج", false)), 22));
                       col.addView(row(true, 1f, mir(letters("شسيبلاتنمكط", false)), 22));
                       ArrayList<Key> r3 = new ArrayList<Key>(mir(letters("ظذدزروةى", false)));
-                      Key bs = Key.act("⌫", "مسح", new Runnable() { public void run() { doBackspace(); } }).w(1.6f);
-                      bs.repeat = true;
+                      Key bs = Key.act("⌫", "مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب", new Runnable() { public void run() { doBackspace(); } }).w(1.6f);
+                      bs.onHold(new Runnable() { public void run() { clearAll(); } });
                       r3.add(bs);
                       col.addView(row(true, 1f, r3, 22));
                       ArrayList<Key> hm = new ArrayList<Key>();
@@ -727,8 +769,8 @@ jobs:
                       ArrayList<Key> r3 = new ArrayList<Key>();
                       r3.add(Key.act("⇧", "شيفت", new Runnable() { public void run() { doShift(); } }).w(1.5f));
                       r3.addAll(mir(letters("zxcvbnm", true)));
-                      Key bs = Key.act("⌫", "مسح", new Runnable() { public void run() { doBackspace(); } }).w(1.5f);
-                      bs.repeat = true;
+                      Key bs = Key.act("⌫", "مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب", new Runnable() { public void run() { doBackspace(); } }).w(1.5f);
+                      bs.onHold(new Runnable() { public void run() { clearAll(); } });
                       r3.add(bs);
                       col.addView(row(false, 1f, r3, 22));
                   }
@@ -972,8 +1014,61 @@ jobs:
                   showPanel("الإيموجي", l, 8, 24);
               }
 
+              boolean canReadImages() {
+                  String p = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_IMAGES" : Manifest.permission.READ_EXTERNAL_STORAGE;
+                  return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+              }
+
+              android.net.Uri newestShot() {
+                  android.net.Uri base = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                  String[] proj = {"_id", "_display_name", "relative_path", "date_added"};
+                  android.database.Cursor c = null;
+                  try {
+                      c = getContentResolver().query(base, proj, null, null, "date_added DESC");
+                      if (c == null) return null;
+                      int i = 0;
+                      while (c.moveToNext() && i < 60) {
+                          i++;
+                          String name = c.getString(1) == null ? "" : c.getString(1).toLowerCase();
+                          String path = c.getString(2) == null ? "" : c.getString(2).toLowerCase();
+                          String s2 = name + "|" + path;
+                          if (s2.contains("screenshot") || s2.contains("screencap") || s2.contains("\u0633\u0643\u0631\u064a\u0646") || s2.contains("\u0644\u0642\u0637\u0629")) {
+                              long id = c.getLong(0);
+                              return android.content.ContentUris.withAppendedId(base, id);
+                          }
+                      }
+                  } catch (Exception e) {
+                      Log.i("KB", "shot query " + e);
+                  } finally {
+                      if (c != null) c.close();
+                  }
+                  return null;
+              }
+
+              void shotToClip() {
+                  if (!canReadImages()) {
+                      announce("\u0644\u0627\u0632\u0645 \u062a\u0633\u0645\u062d \u0628\u0627\u0644\u0635\u0648\u0631 \u0627\u0644\u0623\u0648\u0644\u060c \u0647\u0641\u062a\u062d \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a");
+                      try { startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+                      return;
+                  }
+                  android.net.Uri u = newestShot();
+                  if (u == null) { announce("\u0645\u0641\u064a\u0634 \u0635\u0648\u0631\u0629 \u0633\u0643\u0631\u064a\u0646 \u0634\u0648\u062a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644"); return; }
+                  try {
+                      ClipData cd = ClipData.newUri(getContentResolver(), "screenshot", u);
+                      cm.setPrimaryClip(cd);
+                      Log.i("KB", "shot clip uri=" + u);
+                      announce("\u0627\u0644\u0635\u0648\u0631\u0629 \u0628\u0642\u062a \u0641\u064a \u0627\u0644\u062d\u0627\u0641\u0638\u0629. \u0631\u0648\u062d \u0644\u0644\u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u064a \u0639\u0627\u064a\u0632 \u062a\u062d\u0637\u0647\u0627 \u0641\u064a\u0647\u0627 \u0648\u0627\u0636\u063a\u0637 \u0645\u0637\u0648\u0644\u0627 \u0648\u0627\u062e\u062a\u0627\u0631 \u0644\u0635\u0642");
+                  } catch (Exception e) {
+                      Log.i("KB", "shot clip fail " + e);
+                      announce("\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u062d\u0637 \u0627\u0644\u0635\u0648\u0631\u0629 \u0641\u064a \u0627\u0644\u062d\u0627\u0641\u0638\u0629");
+                  }
+              }
+
               void showClipboard() {
                   ArrayList<Item> l = new ArrayList<Item>();
+                  l.add(new Item("\u0622\u062e\u0631 \u0635\u0648\u0631\u0629 \u0633\u0643\u0631\u064a\u0646 \u0634\u0648\u062a \u0644\u0644\u062d\u0627\u0641\u0638\u0629",
+                      "\u062d\u0637 \u0622\u062e\u0631 \u0635\u0648\u0631\u0629 \u0633\u0643\u0631\u064a\u0646 \u0634\u0648\u062a \u0641\u064a \u0627\u0644\u062d\u0627\u0641\u0638\u0629 \u0639\u0634\u0627\u0646 \u062a\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0623\u064a \u0631\u0633\u0627\u0644\u0629",
+                      new Runnable() { public void run() { shotToClip(); } }, null, null));
                   for (final String c : prefs.list("clips")) {
                       l.add(new Item(clip(c.replace("\n", " "), 70), clip(c, 200), new Runnable() { public void run() { insertText(c); } },
                           "حفظ في المفضلة", new Runnable() {
@@ -1272,6 +1367,16 @@ jobs:
                       }
                   }));
 
+                  boolean imgs = imagesOk();
+                  col.addView(btn("السماح بالصور: " + (imgs ? "مسموح" : "لسه مش مسموح"),
+                          "السماح بالصور " + (imgs ? "مسموح" : "لسه مش مسموح") + ". لازم عشان زرار صورة الشاشة في الحافظة", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          if (imagesOk()) { say("الصور مسموحة بالفعل"); return; }
+                          if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES"}, 8);
+                          else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 8);
+                      }
+                  }));
+
                   TextView h2 = text("صوت الضغط", 24, true);
                   h2.setAccessibilityHeading(true);
                   col.addView(h2);
@@ -1348,8 +1453,13 @@ jobs:
               }
 
               @Override
-              public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+              boolean imagesOk() {
+                  String p = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_IMAGES" : Manifest.permission.READ_EXTERNAL_STORAGE;
+                  return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+              }
 
+              public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+                  if (rc == 8) { say(imagesOk() ? "الصور مسموحة" : "الصور لسه مش مسموحة"); fill(); return; }
                   boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
                   say(mic ? "الميكروفون مسموح" : "الميكروفون لسه مش مسموح");
                   fill();
@@ -1549,15 +1659,15 @@ jobs:
           EOF_P
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
-            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.3.apk
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.4.apk
             BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.3.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.3.apk; ls -l keyboard/keyboard-2.3.apk; sha256sum keyboard/keyboard-2.3.apk) > keyboard/build-info-2.3.txt 2>&1 || true
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.4.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.4.apk; ls -l keyboard/keyboard-2.4.apk; sha256sum keyboard/keyboard-2.4.apk) > keyboard/build-info-2.4.txt 2>&1 || true
           fi
           git add keyboard
           git commit -m "Publish keyboard apk and build log" || echo nothing
           git pull --rebase
           git push
-          test -f keyboard/keyboard-2.3.apk
+          test -f keyboard/keyboard-2.4.apk
   emulator:
     needs: build
     runs-on: ubuntu-latest
@@ -1572,7 +1682,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: write test script
         run: |
-          cat > emukb25.py <<'EOF_E'
+          cat > emukb27.py <<'EOF_E'
           import subprocess, time, re
           import xml.etree.ElementTree as ET
 
@@ -1585,7 +1695,7 @@ jobs:
               try:
                   return ET.fromstring(x)
               except Exception as e:
-                  print('DUMPFAIL', e)
+                  print('DUMPFAIL', e, flush=True)
                   return None
 
           def nodes(root):
@@ -1606,12 +1716,37 @@ jobs:
                       return ((x1 + x2) // 2, (y1 + y2) // 2, d or t)
               return None
 
-          def tapxy(p, wait=1.6):
+          def tapxy(p, wait=2.0):
               if not p:
                   return False
               sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
               time.sleep(wait)
               return True
+
+          def dbltap(p, gap=0.10):
+              if not p:
+                  return False
+              sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+              time.sleep(gap)
+              sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+              return True
+
+          def swipe(down=True):
+              if down:
+                  sh('shell', 'input', 'swipe', '160', '520', '160', '240', '350')
+              else:
+                  sh('shell', 'input', 'swipe', '160', '240', '160', '520', '350')
+              time.sleep(1.2)
+
+          def scroll_to(sub, down=True, tries=6):
+              r = dump()
+              for i in range(tries):
+                  p = find(r, sub)
+                  if p:
+                      return (r, p)
+                  swipe(down)
+                  r = dump()
+              return (r, find(r, sub))
 
           def edit(root):
               for d, t, c, x1, y1, x2, y2 in nodes(root):
@@ -1625,61 +1760,190 @@ jobs:
                       return t
               return None
 
-          sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard/.SettingsActivity')
-          time.sleep(5)
-          r = dump()
-          tapxy(edit(r), 4)
-          r = dump()
-          print('START_TEXT', repr(edit_text(r)), flush=True)
+          def kblog(sub):
+              return [l.split('KB: ')[-1] for l in sh('logcat', '-d', '-s', 'KB:I').split('\n') if sub in l]
 
-          pos = find(r, 'شين')
-          for i in range(5):
-              tapxy(pos, 1.0)
+          ROW2 = ['شين', 'سين', 'ياء', 'باء', 'لام', 'ألف', 'تاء', 'نون', 'ميم', 'كاف', 'طاء']
+
+          def rowdump(root, tag):
+              got = []
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if d in ROW2:
+                      got.append((x1, d))
+              got.sort()
+              print(tag, [(d, x) for x, d in got], flush=True)
+              return [d for x, d in got]
+
+          def open_settings():
+              sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard/.SettingsActivity')
+              time.sleep(4)
+              return dump()
+
+          def typing():
               r = dump()
-              pos = find(r, 'شين')
-          print('AFTER_5_TAPS', repr(edit_text(dump())), flush=True)
+              tapxy(edit(r), 4)
+              r = dump()
+              for i in range(2):
+                  p = find(r, 'تغيير اللغة')
+                  if p:
+                      tapxy(p, 3)
+                      r = dump()
+              return r
 
+          # ---------- PART A: long press on delete clears everything ----------
+          r = typing()
+          print('MODE_READY', find(r, 'شين') is not None, flush=True)
+          for i in range(5):
+              tapxy(find(dump(), 'شين'), 1.0)
+          print('AFTER_5_TAPS', repr(edit_text(dump())), flush=True)
           bs = find(dump(), 'مسح')
           print('DELETE_KEY', bs, flush=True)
           tapxy(bs, 1.5)
           print('AFTER_ONE_TAP', repr(edit_text(dump())), flush=True)
-
           bs = find(dump(), 'مسح')
           if bs:
               sh('shell', 'input', 'swipe', str(bs[0]), str(bs[1]), str(bs[0]), str(bs[1]), '1200')
               time.sleep(2)
           print('AFTER_LONG_PRESS', repr(edit_text(dump())), flush=True)
-          print('KB_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'clearAll' in x][-3:], flush=True)
-
-          r = dump()
-          pos = find(r, 'شين')
-          tapxy(pos, 1.0)
-          tapxy(pos, 1.0)
+          print('CLEAR_LOG', [x for x in kblog('clearAll')][-3:], flush=True)
+          for i in range(3):
+              tapxy(find(dump(), 'شين'), 0.9)
           print('REFILL', repr(edit_text(dump())), flush=True)
           bs = find(dump(), 'مسح')
           if bs:
               sh('shell', 'input', 'swipe', str(bs[0]), str(bs[1]), str(bs[0]), str(bs[1]), '900')
               time.sleep(2)
           print('AFTER_LONG_PRESS2', repr(edit_text(dump())), flush=True)
+
+          # ---------- PART B: sound picker ----------
+          r = open_settings()
+          names = ['بدون صوت', 'قطرة ماء', 'نقرة خشب', 'نقرة ناعمة', 'نقرة ميكانيكية', 'نغمة هادية', 'صوت النظام']
+          present = []
+          for n in names:
+              if find(r, n):
+                  present.append(n)
+          print('SOUNDS_HEADING', find(r, 'صوت الضغط') is not None, flush=True)
+          r, p = scroll_to('صوت الضغط', True)
+          print('SOUNDS_HEADING_AFTER_SCROLL', find(r, 'صوت الضغط') is not None, flush=True)
+          present = []
+          for n in names:
+              if find(r, n):
+                  present.append(n)
+          print('SOUNDS_PRESENT', present, flush=True)
+          r, p = scroll_to('نقرة خشب', True)
+          tapxy(p, 2.5)
+          r = dump()
+          print('AFTER_PICK_WOOD', find(r, 'نقرة خشب'), flush=True)
+          r, p = scroll_to('بدون صوت', True)
+          tapxy(p, 2.5)
+          r = dump()
+          print('AFTER_PICK_OFF', find(r, 'بدون صوت'), flush=True)
+          r, p = scroll_to('قطرة ماء', True)
+          tapxy(p, 2.5)
+          r = dump()
+          print('AFTER_PICK_DROP', find(r, 'قطرة ماء'), flush=True)
+
+          # ---------- PART C: mirror on / off row measurement ----------
+          r = typing()
+          on = rowdump(r, 'MIRROR_ON_ROW2')
+          r = open_settings()
+          p = find(r, 'اعكس')
+          print('MIRROR_BTN', p, flush=True)
+          tapxy(p, 3)
+          r = dump()
+          print('MIRROR_LABEL_OFF', find(r, 'اعكس'), flush=True)
+          r = typing()
+          off = rowdump(r, 'MIRROR_OFF_ROW2')
+          print('REVERSED', on == list(reversed(off)), 'SAME', on == off, flush=True)
+          r = open_settings()
+          p = find(r, 'اعكس')
+          tapxy(p, 3)
+          r = dump()
+          print('MIRROR_LABEL_ON', find(r, 'اعكس'), flush=True)
+          r = typing()
+          on2 = rowdump(r, 'MIRROR_ON2_ROW2')
+          print('BACK_TO_ON', on2 == on, flush=True)
+
+          # ---------- PART D: screenshot to clipboard ----------
+          r = dump()
+          p = find(r, 'الحافظة')
+          tapxy(p, 2.5)
+          r = dump()
+          shot = find(r, 'سكرين شوت')
+          print('SHOT_ITEM', shot, flush=True)
+          tapxy(shot, 3)
+          print('SHOT_LOG', kblog('shot')[-3:], flush=True)
+          r = dump()
+          print('SHOT_TEXT_AFTER', repr(edit_text(r)), flush=True)
+          back = find(r, 'رجوع')
+          if back:
+              tapxy(back, 1.5)
+
+          # ---------- PART E: TalkBack voice dictation ----------
+          print('TALKBACK_PKG', [l for l in sh('shell', 'pm', 'list', 'packages').split('\n') if 'marvin' in l], flush=True)
+          sh('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services',
+             'com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService')
+          sh('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1')
+          time.sleep(12)
+          acc = sh('shell', 'dumpsys', 'accessibility')
+          print('A11Y_MARVIN', [l.strip() for l in acc.split('\n') if 'marvin' in l][:6], flush=True)
+          print('A11Y_BOUND', [l.strip() for l in acc.split('\n') if 'bound' in l.lower()][:6], flush=True)
+          print('TOUCH_EXPL', sh('shell', 'settings', 'get', 'secure', 'touch_exploration_enabled').strip(), flush=True)
+          print('A11Y_ENABLED', sh('shell', 'settings', 'get', 'secure', 'accessibility_enabled').strip(), flush=True)
+          r = dump()
+          v = find(r, 'إدخال بالصوت')
+          print('VOICE_KEY', v, flush=True)
+          print('VOICE_KEY_NODES', [(d, t, c) for d, t, c, x1, y1, x2, y2 in nodes(r) if 'صوت' in d or 'تكلم' in d], flush=True)
+          sh('logcat', '-c')
+          fired = False
+          for attempt in range(3):
+              if v:
+                  dbltap(v, 0.10)
+              time.sleep(7)
+              vv = kblog('voice:')
+              print('TB_ATTEMPT', attempt, vv[-5:], flush=True)
+              if any('startListening' in l or 'ready' in l for l in vv):
+                  fired = True
+                  break
+          if not fired and v:
+              print('TB_SINGLE_TAP_TRY', flush=True)
+              tapxy(v, 7)
+              print('TB_AFTER_SINGLE', kblog('voice:')[-5:], flush=True)
+          time.sleep(6)
+          lg = sh('logcat', '-d')
+          print('VOICE_LINES', [l.split('KB: ')[-1] for l in lg.split('\n') if 'voice:' in l][-8:], flush=True)
+          print('AUDIOFOCUS', [l.strip() for l in lg.split('\n') if 'audio focus' in l.lower()][-8:], flush=True)
+          print('SPEECH_LOG', [l.strip() for l in lg.split('\n') if 'SpeechController' in l or 'FeedbackController' in l][-8:], flush=True)
+          print('ANNOUNCE_SEEN', [l.strip() for l in lg.split('\n') if 'اتكلم دلوقتي' in l or 'مسمعتش' in l or 'اتكتب' in l][-6:], flush=True)
+          print('TB_FIELD_TEXT', repr(edit_text(dump())), flush=True)
+          print('TB_IME_SHOWN', sh('shell', 'dumpsys', 'input_method').count('mInputShown=true'), flush=True)
+          # typing under TalkBack: double tap on a letter should type exactly one character
+          r = dump()
+          p = find(r, 'شين')
+          before = edit_text(r)
+          if p:
+              dbltap(p, 0.10)
+              time.sleep(3)
+          after = edit_text(dump())
+          print('TB_TYPING_BEFORE', repr(before), 'AFTER', repr(after), flush=True)
+          print('PREFS', sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml').replace('\n', ' ')[:600], flush=True)
           print('DONE', flush=True)
           EOF_E
           cat > emukb.sh <<'EOF_E'
           set -x
           adb wait-for-device
           adb shell settings put secure show_ime_with_hard_keyboard 1
-          adb install -r keyboard/keyboard.apk
+          adb install -r keyboard/keyboard-2.4.apk
           adb shell pm list packages | grep eg.afefe.keyboard
           adb shell pm grant eg.afefe.keyboard android.permission.RECORD_AUDIO
+          adb shell pm grant eg.afefe.keyboard android.permission.READ_MEDIA_IMAGES
           for i in $(seq 1 20); do adb shell ime list -s | grep -q eg.afefe.keyboard && break; sleep 3; done
           adb shell ime list -s
           adb shell ime enable eg.afefe.keyboard/.KeyboardService
           adb shell ime set eg.afefe.keyboard/.KeyboardService
           adb shell ime list -s
-          adb shell settings put secure enabled_accessibility_services com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService
-          adb shell settings put secure accessibility_enabled 1
-          adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
           sleep 8
-          python3 emukb25.py
+          python3 emukb27.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard|KB:" | tail -80
           EOF_E
       - name: emulator test
@@ -1689,14 +1953,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash emukb.sh > emukb25-out.txt 2>&1
+          script: bash emukb.sh > emukb27-out.txt 2>&1
       - name: publish emulator log
         if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           mkdir -p keyboard/emu
-          cp emukb25-out.txt keyboard/emu/emukb25-log.txt || echo "no log" > keyboard/emu/emukb25-log.txt
+          cp emukb27-out.txt keyboard/emu/emukb27-log.txt || echo "no log" > keyboard/emu/emukb27-log.txt
           cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
           git add keyboard/emu
           git commit -m "Keyboard emulator log" || echo nothing
