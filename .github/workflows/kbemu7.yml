@@ -181,6 +181,7 @@ jobs:
               boolean longFired = false;
               long lastTap = 0;
               long lastLift = 0;
+              boolean lastWasClick = false;
               boolean repeating = false;
               float downX, downY;
 
@@ -221,9 +222,12 @@ jobs:
                   setOnClickListener(new View.OnClickListener() {
                       public void onClick(View v) {
                           if (svc.liftMode()) {
-                              long dt = android.os.SystemClock.uptimeMillis() - lastLift;
+                              long now = android.os.SystemClock.uptimeMillis();
+                              long dt = now - lastLift;
                               android.util.Log.i("KB", "click dt=" + dt);
-                              if (dt < 900) return;
+                              if (dt < 400) { android.util.Log.i("KB", "click dropped"); return; }
+                              lastLift = now;
+                              lastWasClick = true;
                           }
                           if (gate()) { fire(); svc.feedback(KeyView.this); }
                       }
@@ -264,7 +268,10 @@ jobs:
               }
 
               void liftFire() {
-                  lastLift = android.os.SystemClock.uptimeMillis();
+                  long now = android.os.SystemClock.uptimeMillis();
+                  if (lastWasClick && now - lastLift < 400) { android.util.Log.i("KB", "lift dropped after click"); return; }
+                  lastWasClick = false;
+                  lastLift = now;
                   fire();
                   svc.feedback(this);
               }
@@ -405,6 +412,7 @@ jobs:
                   @Override
                   public boolean dispatchHoverEvent(MotionEvent e) {
                       int a = e.getActionMasked();
+                      if (a != MotionEvent.ACTION_HOVER_MOVE) Log.i("KB", "hover act=" + a + " lift=" + liftMode());
                       if (liftMode()) {
                           if (a == MotionEvent.ACTION_HOVER_ENTER || a == MotionEvent.ACTION_HOVER_MOVE) {
                               hx = e.getX(); hy = e.getY(); hv = true;
@@ -2291,7 +2299,9 @@ jobs:
           def tb_field():
               return edit_text(dump())
           def n_of(x):
-              return len(x or '')
+              if not x or x.startswith('اكتب هنا'):
+                  return 0
+              return len(x)
           def keyp():
               return find(dump(), 'شين')
           def run_case(tag, fn):
@@ -2300,7 +2310,7 @@ jobs:
               fn()
               time.sleep(2.5)
               b1 = n_of(tb_field())
-              print('E2_CASE', tag, 'ADDED', b1 - b0, 'LOG', [l.strip()[-40:] for l in kblog('click dt') + kblog('lift on key')][-6:], flush=True)
+              print('E2_CASE', tag, 'ADDED', b1 - b0, 'LOG', [l.strip()[-40:] for l in kblog('click') + kblog('lift') + kblog('hover act')][-8:], flush=True)
           def one_tap():
               tapxy(keyp(), 0.5)
           def dbl(gap):
@@ -2317,6 +2327,7 @@ jobs:
           run_case('SINGLE_dbltap_gap0', dbl(0.0))
           run_case('SINGLE_dbltap_gap0.15', dbl(0.15))
           run_case('SINGLE_dbltap_gap0.3', dbl(0.3))
+          run_case('SINGLE_dbltap_gap0.6', dbl(0.6))
           run_case('SINGLE_hold_900ms', hold)
           # double mode via intent extra
           sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity', '--ez', 'settap', 'true')
