@@ -1,4 +1,4 @@
-package: name='eg.afefe.keyboard' versionCode='2' versionName='2.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+package: name='eg.afefe.keyboard' versionCode='3' versionName='2.1' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 targetSdkVersion:'34'
 uses-permission: name='android.permission.VIBRATE'
 uses-permission: name='android.permission.RECORD_AUDIO'
@@ -7,5 +7,5 @@ V2 Signer: certificate DN: CN=Afefe Apps, O=Afefe, C=EG
 V2 Signer: certificate SHA-256 digest: 87a4612d36637f226e0e15d0f81e5b9c8ed0c82b95495d49bdab8674a9941fe9
 V2 Signer: certificate SHA-1 digest: 9d01af6290504879f63caafa8efad79429149cfe
 V2 Signer: certificate MD5 digest: f29bdfc4468065b1ef9be7838f7d0e24
--rw-r--r-- 1 runner runner 41893 Dec  5 09:49 keyboard/keyboard.apk
-5484f03311a7c7b76f61f8bcbbefd5d7ee6e13ea35226bc901e3bd7c15113906  keyboard/keyboard.apk
+-rw-r--r-- 1 runner runner 42165 Dec  5 09:58 keyboard/keyboard.apk
+69677a77e8e6da8bcff1c581173c916022b5c70844cdda2364cccbe272cb4020  keyboard/keyboard.apk
