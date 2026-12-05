@@ -1,0 +1,180 @@
++ adb wait-for-device
++ adb shell settings put secure show_ime_with_hard_keyboard 1
++ adb install -r keyboard/keyboard-2.5.apk
+Performing Streamed Install
+Success
++ adb shell pm list packages
++ grep eg.afefe.keyboard
+package:eg.afefe.keyboard
++ adb shell pm grant eg.afefe.keyboard android.permission.RECORD_AUDIO
++ adb shell pm grant eg.afefe.keyboard android.permission.READ_MEDIA_IMAGES
++ adb shell mkdir -p /sdcard/Pictures/Screenshots
++ adb shell screencap -p /sdcard/Pictures/Screenshots/Screenshot_test.png
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshots/Screenshot_test.png
+Broadcasting: Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x400000 }
+Broadcast completed: result=0
++ adb shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Pictures/Screenshots/Screenshot_test.png
+Result: Bundle[{android.intent.extra.STREAM=null}]
+++ seq 1 20
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ grep -q eg.afefe.keyboard
++ adb shell ime list -s
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard
++ sleep 3
++ adb shell ime list -s
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
++ adb shell ime enable eg.afefe.keyboard/.KeyboardService
+Input method eg.afefe.keyboard/.KeyboardService: now enabled for user #0
++ adb shell ime set eg.afefe.keyboard/.KeyboardService
+Input method eg.afefe.keyboard/.KeyboardService selected for user #0
++ adb shell ime list -s
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+eg.afefe.keyboard/.KeyboardService
++ sleep 8
++ python3 emukb28.py
+MODE_READY True
+TOPBAR_L2R []
+AFTER_5_TAPS 'ششششش'
+DELETE_KEY (29, 480, 'مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب')
+AFTER_ONE_TAP 'شششش'
+AFTER_LONG_PRESS 'Search apps, web and more'
+CLEAR_LOG ['12-05 11:30:34.397  5730  5730 I KB      : clearAll removed=4']
+REFILL 'ششش'
+AFTER_LONG_PRESS2 'Search apps, web and more'
+SOUNDS_HEADING False
+SOUNDS_HEADING_AFTER_SCROLL True
+SOUNDS_PRESENT ['بدون صوت', 'قطرة ماء', 'نقرة خشب', 'نقرة ناعمة']
+AFTER_PICK_WOOD (160, 563, 'نقرة خشب، مختار')
+AFTER_PICK_OFF (160, 411, 'بدون صوت، مختار')
+AFTER_PICK_DROP (160, 487, 'قطرة ماء، مختار')
+UPDATE_BTN None
+INSTALL_PERM_BTN None
+UPDATE_LOG []
+UPDATE_SAY []
+INSTALL_ALLOWED No operations.
+Default mode: default
+MIRROR_ON_ROW2 [('طاء', 5), ('كاف', 34), ('ميم', 63), ('نون', 92), ('تاء', 121), ('ألف', 150), ('لام', 179), ('باء', 207), ('ياء', 235), ('سين', 263), ('شين', 291)]
+MIRROR_BTN None
+MIRROR_LABEL_OFF None
+MIRROR_OFF_ROW2 [('طاء', 5), ('كاف', 34), ('ميم', 63), ('نون', 92), ('تاء', 121), ('ألف', 150), ('لام', 179), ('باء', 207), ('ياء', 235), ('سين', 263), ('شين', 291)]
+REVERSED False SAME True
+MIRROR_LABEL_ON None
+MIRROR_ON2_ROW2 [('طاء', 5), ('كاف', 34), ('ميم', 63), ('نون', 92), ('تاء', 121), ('ألف', 150), ('لام', 179), ('باء', 207), ('ياء', 235), ('سين', 263), ('شين', 291)]
+BACK_TO_ON True
+SHOT_ITEM (160, 400, 'حط آخر صورة سكرين شوت في الحافظة عشان تلصقها في أي رسالة')
+SHOT_LOG ['12-05 11:33:30.870  5730  5730 I KB      : shot clip uri=content://media/external/images/media/1000000017']
+SHOT_TEXT_AFTER None
+TALKBACK_PKG ['package:com.google.android.marvin.talkbackoverlay', 'package:com.google.android.marvin.talkback']
+A11Y_MARVIN ['Enabled services:{{com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService}}', '[com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox][com.google.android.apps.nexuslauncher][com.google.android.apps.nexuslauncher][com.google.android.contacts][com.google.android.inputmethod.latin][com.google.android.as][eg.afefe.keyboard][com.android.systemui][com.google.android.youtube][com.google.android.apps.youtube.music][com.google.android.marvin.talkback][com.google.android.apps.wellbeing][com.google.android.googlequicksearchbox][com.google.android.apps.nexuslauncher]}]']
+A11Y_BOUND ['Bound services:{Service[label=TalkBack, feedbackType[FEEDBACK_SPOKEN, FEEDBACK_HAPTIC, FEEDBACK_AUDIBLE], capabilities=251, eventTypes=TYPES_ALL_MASK, notificationTimeout=0, requestA11yBtn=false]}', 'A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=459, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), focused=false, active=false, pictureInPicture=false, transitionTime=364167, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@aaff41, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]', 'A11yWindow[AccessibilityWindowInfo[title=Allow Android Accessibility Suite to send you notifications?, displayId=0, id=506, taskId=9, type=TYPE_APPLICATION, layer=0, region=SkRegion((8,164,312,500)), bounds=Rect(8, 164 - 312, 500), focused=true, active=true, pictureInPicture=false, transitionTime=365459, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=Allow Android Accessibility Suite to send you notifications?, displayId=0, taskId=9, type=1, layer=1, token=android.os.BinderProxy@704886, region=SkRegion((8,164,312,500)), bounds=Rect(8, 164 - 312, 500), parent=null, focused=true, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 8.0][0.0, 1.0, 164.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]']
+TOUCH_EXPL 1
+A11Y_ENABLED 1
+VOICE_KEY None
+VOICE_KEY_NODES []
+TB_ATTEMPT 0 []
+TB_ATTEMPT 1 []
+TB_ATTEMPT 2 []
+VOICE_LINES []
+AUDIOFOCUS []
+SPEECH_LOG ['12-05 11:33:59.683   520   594 I MediaFocusControl: abandonAudioFocus() from uid/pid 10138/4617 clientId=android.media.AudioManager@5088978com.google.android.accessibility.utils.output.SpeechControllerImpl$5@9554851']
+ANNOUNCE_SEEN []
+TB_FIELD_TEXT None
+TB_IME_SHOWN 0
+TB_TYPING_BEFORE None AFTER None
+PREFS <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <boolean name="arabic" value="true" />     <int name="sound" value="1" /> </map> 
+DONE
++ adb logcat -d
++ grep -iE 'AndroidRuntime|FATAL|eg.afefe.keyboard|KB:'
++ tail -80
+12-05 11:34:18.841  8391  8391 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 11:34:18.845  8391  8391 I AndroidRuntime: Using default boot image
+12-05 11:34:18.845  8391  8391 I AndroidRuntime: Leaving lock profiling enabled
+12-05 11:34:18.917  8391  8391 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 11:34:19.962  8391  8391 D AndroidRuntime: Shutting down VM
+12-05 11:34:20.890  8432  8432 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 11:34:20.893  8432  8432 I AndroidRuntime: Using default boot image
+12-05 11:34:20.893  8432  8432 I AndroidRuntime: Leaving lock profiling enabled
+12-05 11:34:20.976  8432  8432 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 11:34:22.004  8432  8432 D AndroidRuntime: Shutting down VM
+12-05 11:34:22.983  8467  8467 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 11:34:22.987  8467  8467 I AndroidRuntime: Using default boot image
+12-05 11:34:22.987  8467  8467 I AndroidRuntime: Leaving lock profiling enabled
+12-05 11:34:23.085  8467  8467 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 11:34:24.112  8467  8467 D AndroidRuntime: Shutting down VM
