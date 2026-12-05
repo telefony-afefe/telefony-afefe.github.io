@@ -220,7 +220,11 @@ jobs:
                   setBackground(bg(k.special));
                   setOnClickListener(new View.OnClickListener() {
                       public void onClick(View v) {
-                          if (svc.liftMode() && android.os.SystemClock.uptimeMillis() - lastLift < 350) return;
+                          if (svc.liftMode()) {
+                              long dt = android.os.SystemClock.uptimeMillis() - lastLift;
+                              android.util.Log.i("KB", "click dt=" + dt);
+                              if (dt < 900) return;
+                          }
                           if (gate()) { fire(); svc.feedback(KeyView.this); }
                       }
                   });
@@ -1451,6 +1455,7 @@ jobs:
                   super.onCreate(b);
                   setTitle("لوحة مفاتيح عفيفي");
                   prefs = new Prefs(this);
+                  if (getIntent() != null && getIntent().hasExtra("settap")) prefs.setTapDouble(getIntent().getBooleanExtra("settap", false));
                   sounds = new Sounds(this);
                   build();
               }
@@ -2036,11 +2041,11 @@ jobs:
 
           def scroll_to(sub, down=True, tries=6):
               r = dump()
-              for i in range(tries):
+              for i in range(max(tries, 16)):
                   p = find(r, sub)
                   if p:
                       return (r, p)
-                  swipe(down)
+                  swipe_up_area(down)
                   r = dump()
               return (r, find(r, sub))
 
@@ -2129,6 +2134,7 @@ jobs:
           print('AFTER_LONG_PRESS2', repr(edit_text(dump())), flush=True)
 
           # ---------- PART B: sound picker ----------
+          sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
           r = open_settings()
           names = ['بدون صوت', 'قطرة ماء', 'نقرة خشب', 'نقرة ناعمة', 'نقرة ميكانيكية', 'نغمة هادية', 'صوت النظام']
           present = []
@@ -2155,6 +2161,7 @@ jobs:
           tapxy(p, 2.5)
           r = dump()
           print('AFTER_PICK_DROP', find(r, 'قطرة ماء'), flush=True)
+          print('OLD_ANNOUNCED_DROP', find(r, 'قطرة ماء، مختار') is not None, flush=True)
 
           # ---------- PART B3: new sounds ----------
           NEW = ['فقاعة', 'تيك إلكتروني', 'جرس صغير', 'نقرة زجاج', 'طبلة خفيفة', 'صفارة قصيرة', 'نقرة قلم']
@@ -2163,7 +2170,7 @@ jobs:
               r, p = scroll_to(n, True, 10)
               tapxy(p, 2.5)
               r = dump()
-              print('NEWSOUND_PICK', n, find(r, n), flush=True)
+              print('NEWSOUND_PICK', n, 'SELECTED_ANNOUNCED', find(r, n + '، مختار') is not None, flush=True)
           print('NEWSOUND_PLAYLOG', kblog('sound play')[-12:], flush=True)
 
           # ---------- PART B2: update button ----------
@@ -2280,34 +2287,49 @@ jobs:
           print('TB_TYPING_BEFORE', repr(before), 'AFTER', repr(after), flush=True)
           print('PREFS', sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml').replace('\n', ' ')[:600], flush=True)
 
-          # ---------- PART E2: TalkBack tap setting ----------
+          # ---------- PART E2: TalkBack tap setting (real TalkBack gestures) ----------
           def tb_field():
               return edit_text(dump())
-          def prefs_set(double):
-              sh('shell', 'am', 'force-stop', 'eg.afefe.keyboard')
-              cur = sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml')
-              print('E2_PREFS_RAW', cur.replace('\n', ' ')[:300], flush=True)
-          print('E2_SINGLE_BEFORE', repr(tb_field()), flush=True)
-          r = dump(); p = find(r, 'شين')
-          sh('logcat', '-c')
-          tapxy(p, 3)
-          a1 = tb_field()
-          print('E2_SINGLE_ONE_ADB_TAP', repr(a1), 'LAT', kblog('keylat')[-3:], flush=True)
-          dbltap(p, 0.10); time.sleep(3)
-          a2 = tb_field()
-          print('E2_SINGLE_AFTER_DBLTAP', repr(a2), 'LAT', kblog('keylat')[-4:], flush=True)
-          print('E2_DELTA_ONE_TAP', len(a1) - len(before if False else ''), flush=True)
-          # double mode
-          sh('shell', 'am', 'force-stop', 'eg.afefe.keyboard')
-          pf = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"tapdbl\" value=\"true\" /></map>"
-          sh('shell', 'run-as', 'eg.afefe.keyboard', 'sh', '-c', "cat > shared_prefs/kb.xml <<'XEOF'\n" + pf + "\nXEOF")
-          print('E2_PREFS_DBL', sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml')[:200].replace('\n', ' '), flush=True)
-          open_settings(); time.sleep(3)
+          def n_of(x):
+              return len(x or '')
+          def keyp():
+              return find(dump(), 'شين')
+          def run_case(tag, fn):
+              sh('logcat', '-c')
+              b0 = n_of(tb_field())
+              fn()
+              time.sleep(2.5)
+              b1 = n_of(tb_field())
+              print('E2_CASE', tag, 'ADDED', b1 - b0, 'LOG', [l.strip()[-40:] for l in kblog('click dt') + kblog('lift on key')][-6:], flush=True)
+          def one_tap():
+              tapxy(keyp(), 0.5)
+          def dbl(gap):
+              def f():
+                  p = keyp()
+                  sh('shell', 'input', 'tap', str(p[0]), str(p[1])); time.sleep(gap)
+                  sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+              return f
+          def hold():
+              p = keyp()
+              sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
+          print('E2_START_TEXT', repr(tb_field()), flush=True)
+          run_case('SINGLE_one_touch', one_tap)
+          run_case('SINGLE_dbltap_gap0', dbl(0.0))
+          run_case('SINGLE_dbltap_gap0.15', dbl(0.15))
+          run_case('SINGLE_dbltap_gap0.3', dbl(0.3))
+          run_case('SINGLE_hold_900ms', hold)
+          # double mode via intent extra
+          sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity', '--ez', 'settap', 'true')
+          time.sleep(4)
           typing(); time.sleep(3)
-          r = dump(); p = find(r, 'شين'); b0 = tb_field()
-          tapxy(p, 3); c1 = tb_field()
-          dbltap(p, 0.10); time.sleep(3); c2 = tb_field()
-          print('E2_DBLMODE one_adb_tap', repr(c1), 'then_dbltap', repr(c2), 'start', repr(b0), flush=True)
+          print('E2_DBL_PREF_SET', 'tapdbl' in sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml'), flush=True)
+          run_case('DOUBLEMODE_one_touch', one_tap)
+          run_case('DOUBLEMODE_dbltap_gap0.15', dbl(0.15))
+          run_case('DOUBLEMODE_dbltap_gap0.3', dbl(0.3))
+          # back to single
+          sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity', '--ez', 'settap', 'false')
+          time.sleep(3)
+
           # ---------- PART F: password field refuses dictation ----------
           sh('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', '')
           sh('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '0')
@@ -2315,8 +2337,12 @@ jobs:
           sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity', '--ez', 'pwtest', 'true')
           time.sleep(4)
           r = typing()
-          v = find(r, 'إدخال بالصوت')
+          v = find(r, 'إدخال بالصوت') or find(r, 'تكلم')
+          for _t in range(3):
+              if v: break
+              r = typing(); v = find(r, 'إدخال بالصوت') or find(r, 'تكلم')
           print('PW_VOICE_KEY', v, flush=True)
+          if not v: descs(dump(), 'PW_DESCS')
           sh('logcat', '-c')
           tapxy(v, 5)
           pl = kblog('voice:')
