@@ -1,0 +1,48 @@
+name: annui4
+on:
+  push:
+    paths:
+      - '.github/workflows/ann6.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: write test script
+        run: |
+          echo 'aW1wb3J0IHN1YnByb2Nlc3MsIHRpbWUsIHJlCmltcG9ydCB4bWwuZXRyZWUuRWxlbWVudFRyZWUgYXMgRVQKZGVmIHNoKCphKToKICAgIHJldHVybiBzdWJwcm9jZXNzLnJ1bihbJ2FkYiddK2xpc3QoYSksIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSkuc3Rkb3V0CmRlZiBzY3JlZW4oKToKICAgIG91dD1zaCgnc2hlbGwnLCd3bScsJ3NpemUnKQogICAgbT1yZS5maW5kYWxsKHInKFxkKyl4KFxkKyknLCBvdXQpCiAgICBpZiBtOgogICAgICAgIHcsaD1baW50KHYpIGZvciB2IGluIG1bLTFdXQogICAgICAgIHJldHVybiB3LGgKICAgIHJldHVybiAxMDgwLDI0MDAKVyxIPXNjcmVlbigpCnByaW50KCdTQ1JFRU4nLCBXLCBIKQpkZWYgZHVtcCgpOgogICAgc2goJ3NoZWxsJywndWlhdXRvbWF0b3InLCdkdW1wJywnLS13aW5kb3dzJywnL3NkY2FyZC91LnhtbCcpCiAgICB4ID0gc2goJ2V4ZWMtb3V0JywnY2F0JywnL3NkY2FyZC91LnhtbCcpCiAgICB0cnk6IHJldHVybiBFVC5mcm9tc3RyaW5nKHgpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgcHJpbnQoJ0RVTVBGQUlMJywgZSk7IHJldHVybiBOb25lCmRlZiBub2Rlcyhyb290KToKICAgIG91dD1bXQogICAgaWYgcm9vdCBpcyBOb25lOiByZXR1cm4gb3V0CiAgICBmb3IgbiBpbiByb290Lml0ZXIoJ25vZGUnKToKICAgICAgICBiPXJlLm1hdGNoKHInXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdJywgbi5nZXQoJ2JvdW5kcycsJycpKQogICAgICAgIGlmIG5vdCBiOiBjb250aW51ZQogICAgICAgIHgxLHkxLHgyLHkyPVtpbnQodikgZm9yIHYgaW4gYi5ncm91cHMoKV0KICAgICAgICBvdXQuYXBwZW5kKChuLmdldCgndGV4dCcsJycpLCBuLmdldCgnY29udGVudC1kZXNjJywnJyksICh4MSt4MikvLzIsICh5MSt5MikvLzIsIG4uZ2V0KCdjbGFzcycsJycpKSkKICAgIHJldHVybiBvdXQKZGVmIHRleHRzKHJvb3QpOgogICAgcmV0dXJuIFt0IGZvciB0LGQseCx5LGMgaW4gbm9kZXMocm9vdCkgaWYgdF0KZGVmIHVwKCk6CiAgICBzaCgnc2hlbGwnLCdpbnB1dCcsJ3N3aXBlJyxzdHIoVy8vMiksc3RyKGludChIKjAuNzUpKSxzdHIoVy8vMiksc3RyKGludChIKjAuMjUpKSwnNTAwJyk7IHRpbWUuc2xlZXAoMS41KQpkZWYgZG93bigpOgogICAgc2goJ3NoZWxsJywnaW5wdXQnLCdzd2lwZScsc3RyKFcvLzIpLHN0cihpbnQoSCowLjI1KSksc3RyKFcvLzIpLHN0cihpbnQoSCowLjc1KSksJzUwMCcpOyB0aW1lLnNsZWVwKDEuNSkKZGVmIHRhcHh5KHgseSk6CiAgICBzaCgnc2hlbGwnLCdpbnB1dCcsJ3RhcCcsc3RyKHgpLHN0cih5KSk7IHRpbWUuc2xlZXAoMi41KQpzaCgnc2hlbGwnLCdhbScsJ3N0YXJ0JywnLW4nLCdlZy5hZmVmZS5hbm5vdW5jZXIvLk1haW5BY3Rpdml0eScpOyB0aW1lLnNsZWVwKDYpCnNoKCdsb2djYXQnLCctYycpCnI9ZHVtcCgpCnByaW50KCdNQUlOJywgdGV4dHMocilbOjEwXSkKb2s9RmFsc2UKZm9yIHQsZCx4LHksYyBpbiBub2RlcyhyKToKICAgIGlmICfYp9mE2KXYudiv2KfYr9in2KonIGluIHQgYW5kICfYtdmI2KonIGluIHQ6CiAgICAgICAgdGFweHkoeCx5KTsgb2s9VHJ1ZTsgYnJlYWsKcHJpbnQoJ09QRU5FRF9TRVRUSU5HUycsIG9rKTsgdGltZS5zbGVlcCgzKQphbGx0PVtdCnI9ZHVtcCgpOyBhbGx0ICs9IHRleHRzKHIpOyBwcmludCgnUDAnLCB0ZXh0cyhyKSkKZm9yIGkgaW4gcmFuZ2UoMSw1KToKICAgIHVwKCk7IHI9ZHVtcCgpOyB0PXRleHRzKHIpOyBhbGx0ICs9IHQ7IHByaW50KCdQJWQnJWksIHQpCnVuaXE9W10KZm9yIHQgaW4gYWxsdDoKICAgIGlmIHQgbm90IGluIHVuaXE6IHVuaXEuYXBwZW5kKHQpCnByaW50KCdBTExfVEVYVFMnLCB1bmlxKQpwcmludCgnRU5HSU5FX0xJTkVTJywgW3QgZm9yIHQgaW4gdW5pcSBpZiB0LnN0YXJ0c3dpdGgoJ9in2YTZhdit2LHZgycpXSkKcHJpbnQoJ1ZPSUNFX0xJTkVTJywgW3QgZm9yIHQgaW4gdW5pcSBpZiAn2IwnIGluIHQgYW5kICgn2KjZitit2KrYp9isJyBpbiB0IG9yICdhcicgaW4gdC5sb3dlcigpIG9yICdlbicgaW4gdC5sb3dlcigpKV0pCnByaW50KCdOT1RFUycsIFt0IGZvciB0IGluIHVuaXEgaWYgJ9mF2YHZiti0JyBpbiB0IG9yICfZhdi0INmE2KfZgtmKJyBpbiB0IG9yICfZhdi0INi02LrYp9mEJyBpbiB0IG9yICfZhdmB2YrZh9mI2LQnIGluIHQgb3IgJ9is2KfYsdmKJyBpbiB0XSkKY2FuZD1bXQpmb3IgdCxkLHgseSxjIGluIG5vZGVzKHIpOgogICAgaWYgJ9iMJyBpbiB0IGFuZCAn2KjZitit2KrYp9isJyBpbiB0IGFuZCBub3QgdC5zdGFydHN3aXRoKCfYrNix2ZHYqCcpOgogICAgICAgIGNhbmQuYXBwZW5kKCh4LHksdCkpCnByaW50KCdDQU5EJywgY2FuZFs6M10pCmlmIGNhbmQ6CiAgICB0YXB4eShjYW5kWzBdWzBdLCBjYW5kWzBdWzFdKQogICAgcj1kdW1wKCk7IHByaW50KCdBRlRFUl9QSUNLJywgW3YgZm9yIHYgaW4gdGV4dHMocikgaWYgJ9in2K7Yqtix2KonIGluIHZdKQogICAgZm9yIGkgaW4gcmFuZ2UoNik6IGRvd24oKQogICAgcj1kdW1wKCkKICAgIHBiPU5vbmUKICAgIGZvciB0dCxkZCx4eCx5eSxjYyBpbiBub2RlcyhyKToKICAgICAgICBpZiB0dC5zdHJpcCgpPT0n2KzYsdmR2Kgg2KfZhNi12YjYqic6IHBiPSh4eCx5eSk7IGJyZWFrCiAgICBwcmludCgnU0FNUExFX0JUTicsIHBiKQogICAgaWYgcGI6CiAgICAgICAgc2goJ2xvZ2NhdCcsJy1jJyk7IHRhcHh5KCpwYik7IHRpbWUuc2xlZXAoNSkKICAgICAgICBsPXNoKCdsb2djYXQnLCctZCcsJy1zJywnQW5ub3VuY2VyOkknKQogICAgICAgIHByaW50KCdBRlRFUl9QSUNLX1NBTVBMRSBSRVE9JWQgU1BLPSVkJyAlIChsLmNvdW50KCdyZXF1ZXN0OicpLCBsLmNvdW50KCdzcGVhazonKSkpCiAgICAgICAgcHJpbnQoJ0xPR0xJTkVTJywgW3guc3RyaXAoKSBmb3IgeCBpbiBsLnNwbGl0KCdcbicpIGlmICdyZXF1ZXN0JyBpbiB4IG9yICdzcGVhazonIGluIHhdWzo0XSkKcHJpbnQoJ0RPTkUnKQo=' | base64 -d > emuui4.py
+          cat > emu4.sh <<'EOF_E'
+          set -x
+          adb wait-for-device
+          adb install -r app/telefony.apk
+          adb shell pm grant eg.afefe.announcer android.permission.READ_CONTACTS
+          python3 emuui4.py || echo EMUUI2_FAILED
+          EOF_E
+      - name: emulator settings test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash emu4.sh > emu4-out.txt 2>&1
+      - name: publish log
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          cp emu4-out.txt app/emulator-log4.txt || echo "no log" > app/emulator-log4.txt
+          git add app/emulator-log4.txt
+          git commit -m "Announcer settings list log" || echo nothing
+          git pull --rebase
+          git push
