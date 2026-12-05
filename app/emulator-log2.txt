@@ -1,0 +1,13 @@
++ adb wait-for-device
++ adb install -r app/telefony.apk
+Performing Streamed Install
+Success
++ adb shell pm grant eg.afefe.announcer android.permission.READ_CONTACTS
++ python3 emuui2.py
+S1_TEXTS ['4:27\u202f', 'Sat, Dec 5', 'Phone', 'Messages', 'Gmail', 'Chrome', 'Camera']
+S2_TEXTS ['4:27\u202f', 'Sat, Dec 5', 'Phone', 'Messages', 'مُعلن المتصل', 'Chrome', 'Camera']
+S3_TEXTS ['4:27\u202f', 'Sat, Dec 5', 'Phone', 'Messages', 'مُعلن المتصل', 'Chrome', 'Camera']
+S4_TEXTS ['4:27\u202f', 'Sat, Dec 5', 'Phone', 'Messages', 'مُعلن المتصل', 'Chrome', 'Camera']
+VOICE_CANDIDATES []
+ENGINES_LINE []
+DONE
