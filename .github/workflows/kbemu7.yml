@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard'
                   minSdk 26
                   targetSdk 34
-                  versionCode 7
-                  versionName '2.5'
+                  versionCode 8
+                  versionName '2.6'
               }
               signingConfigs {
                   release {
@@ -180,6 +180,7 @@ jobs:
               final Handler h = new Handler(Looper.getMainLooper());
               boolean longFired = false;
               long lastTap = 0;
+              long lastLift = 0;
               boolean repeating = false;
               float downX, downY;
 
@@ -219,8 +220,8 @@ jobs:
                   setBackground(bg(k.special));
                   setOnClickListener(new View.OnClickListener() {
                       public void onClick(View v) {
-                          svc.feedback(KeyView.this);
-                          if (gate()) fire();
+                          if (svc.liftMode() && android.os.SystemClock.uptimeMillis() - lastLift < 350) return;
+                          if (gate()) { fire(); svc.feedback(KeyView.this); }
                       }
                   });
                   setOnLongClickListener(new View.OnLongClickListener() {
@@ -258,6 +259,12 @@ jobs:
                   return true;
               }
 
+              void liftFire() {
+                  lastLift = android.os.SystemClock.uptimeMillis();
+                  fire();
+                  svc.feedback(this);
+              }
+
               void fire() {
                   if (key.action != null) key.action.run();
                   else if (key.commit != null) svc.commitKey(key.commit);
@@ -286,8 +293,8 @@ jobs:
                           h.removeCallbacks(longRun);
                           repeating = false;
                           if (was && !longFired) {
-                              svc.feedback(this);
-                              if (gate()) fire();
+                              svc.tUp = e.getEventTime();
+                              if (gate()) { fire(); svc.feedback(this); }
                           }
                           return true;
                       case MotionEvent.ACTION_CANCEL:
@@ -351,6 +358,7 @@ jobs:
           import android.view.Gravity;
           import android.view.HapticFeedbackConstants;
           import android.view.KeyEvent;
+          import android.view.MotionEvent;
           import android.view.View;
           import android.view.ViewGroup;
           import android.view.accessibility.AccessibilityManager;
@@ -380,6 +388,50 @@ jobs:
               AccessibilityManager acc;
               ClipboardManager cm;
               LinearLayout root;
+              long tUp = 0;
+
+              boolean liftMode() {
+                  return touchExploration() && prefs != null && !prefs.tapDouble();
+              }
+
+              class HoverRoot extends LinearLayout {
+                  float hx, hy;
+                  boolean hv = false;
+                  HoverRoot(Context c) { super(c); }
+                  @Override
+                  public boolean dispatchHoverEvent(MotionEvent e) {
+                      int a = e.getActionMasked();
+                      if (liftMode()) {
+                          if (a == MotionEvent.ACTION_HOVER_ENTER || a == MotionEvent.ACTION_HOVER_MOVE) {
+                              hx = e.getX(); hy = e.getY(); hv = true;
+                          } else if (a == MotionEvent.ACTION_HOVER_EXIT && hv) {
+                              hv = false;
+                              KeyView k = keyAt(this, hx, hy);
+                              if (k != null) {
+                                  tUp = e.getEventTime();
+                                  Log.i("KB", "lift on key " + k.key.desc);
+                                  k.liftFire();
+                              }
+                          }
+                      }
+                      return super.dispatchHoverEvent(e);
+                  }
+              }
+
+              KeyView keyAt(ViewGroup g, float x, float y) {
+                  for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                      View c = g.getChildAt(i);
+                      if (c.getVisibility() != View.VISIBLE) continue;
+                      float cx = x - c.getLeft(), cy = y - c.getTop();
+                      if (cx < 0 || cy < 0 || cx >= c.getWidth() || cy >= c.getHeight()) continue;
+                      if (c instanceof KeyView) return (KeyView) c;
+                      if (c instanceof ViewGroup) {
+                          KeyView r = keyAt((ViewGroup) c, cx, cy);
+                          if (r != null) return r;
+                      }
+                  }
+                  return null;
+              }
               FrameLayout body;
               boolean arabic = true;
               int mode = 0;
@@ -425,7 +477,7 @@ jobs:
 
               @Override
               public View onCreateInputView() {
-                  root = new LinearLayout(this);
+                  root = new HoverRoot(this);
                   root.setOrientation(LinearLayout.VERTICAL);
                   root.setBackgroundColor(Color.parseColor("#1b1f27"));
                   root.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -486,6 +538,7 @@ jobs:
                   String t = s;
                   if (!arabic && mode == 0 && shift && s.length() > 0 && Character.isLetter(s.charAt(0))) t = s.toUpperCase();
                   ic.commitText(t, 1);
+                  if (tUp > 0) { Log.i("KB", "keylat up->commit=" + (android.os.SystemClock.uptimeMillis() - tUp) + "ms"); tUp = 0; }
                   track(t);
                   if (shift && !caps) {
                       shift = false;
@@ -601,6 +654,7 @@ jobs:
 
               // ---------- voice input ----------
               boolean voicePending = false;
+              long voiceT0 = 0;
               boolean pwField = false;
               boolean onDev = false;
               boolean noOnDevice = false;
@@ -656,11 +710,19 @@ jobs:
                   i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
                   i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
                   final Intent fi = i;
-                  announce("اتكلم دلوقتي");
-                  long wait = touchExploration() ? 1700 : 250;
+                  long wait;
+                  if (prefs.voiceSpeak()) {
+                      announce("اتكلم دلوقتي");
+                      wait = touchExploration() ? 1700 : 250;
+                  } else {
+                      sounds.playCue();
+                      wait = 100;
+                  }
                   voicePending = true;
+                  voiceT0 = android.os.SystemClock.uptimeMillis();
                   new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
                       voicePending = false;
+                      Log.i("KB", "voice: press->start " + (android.os.SystemClock.uptimeMillis() - voiceT0) + "ms");
                       try { rec.startListening(fi); } catch (Exception e) { Log.i("KB", "voice: start failed " + e); announce("مش قادر أبدأ التسجيل"); return; }
                       listening = true;
                       Log.i("KB", "voice: startListening");
@@ -1153,6 +1215,8 @@ jobs:
               public void setArabic(boolean b) { p.edit().putBoolean("arabic", b).apply(); }
               public boolean mirror() { return p.getBoolean("mirror", true); }
               public boolean tapDouble() { return p.getBoolean("tapdbl", false); }
+              public boolean voiceSpeak() { return p.getBoolean("voicespeak", false); }
+              public void setVoiceSpeak(boolean b) { p.edit().putBoolean("voicespeak", b).apply(); }
               public void setTapDouble(boolean b) { p.edit().putBoolean("tapdbl", b).apply(); }
               public void setMirror(boolean b) { p.edit().putBoolean("mirror", b).apply(); }
 
@@ -1488,7 +1552,16 @@ jobs:
                           say(prefs.tapDouble() ? "الزرار بيتفعل بضغطتين" : "الزرار بيتفعل بضغطة واحدة");
                       }
                   }));
-                  col.addView(text("لو TalkBack شغال سيبها ضغطة واحدة، لأن TalkBack بيحتاج ضغطتين بنفسه. اختار ضغطتين لو بتحب تتأكد إنك مش بتلمس الزرار بالغلط.", 18, false));
+                  col.addView(text("ضغطة واحدة: لما TalkBack شغال، تلمس الحرف وترفع صباعك فيتكتب. ضغطتين: زي TalkBack العادي، تلمس الحرف وتضغط ضغطتين.", 18, false));
+                  final boolean vsp = prefs.voiceSpeak();
+                  col.addView(btn("تنبيه زرار تكلم: " + (vsp ? "كلام" : "صوت بيب") + ". اضغط للتغيير",
+                          "تنبيه زرار تكلم " + (vsp ? "كلام" : "صوت بيب") + ". اضغط للتغيير", new View.OnClickListener() {
+                      public void onClick(View v) {
+                          prefs.setVoiceSpeak(!prefs.voiceSpeak());
+                          fill();
+                          say(prefs.voiceSpeak() ? "التنبيه بقى كلام، بيقول اتكلم دلوقتي" : "التنبيه بقى صوت بيب، وبيبدأ أسرع");
+                      }
+                  }));
 
                   boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
                   col.addView(btn("السماح بالميكروفون: " + (mic ? "مسموح" : "لسه مش مسموح"),
@@ -1643,11 +1716,12 @@ jobs:
 
           public class Sounds {
               public static final String[] NAMES = {
-                  "بدون صوت", "قطرة ماء", "نقرة خشب", "نقرة ناعمة", "نقرة ميكانيكية", "نغمة هادية", "صوت النظام"
+                  "بدون صوت", "قطرة ماء", "نقرة خشب", "نقرة ناعمة", "نقرة ميكانيكية", "نغمة هادية", "صوت النظام",
+                  "فقاعة", "تيك إلكتروني", "جرس صغير", "نقرة زجاج", "طبلة خفيفة", "صفارة قصيرة", "نقرة قلم"
               };
               static final int SR = 22050;
               SoundPool pool;
-              int[] ids = new int[7];
+              int[] ids = new int[NAMES.length + 1];
               AudioManager am;
 
               public Sounds(Context c) {
@@ -1657,14 +1731,21 @@ jobs:
                           .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                           .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
                       pool = new SoundPool.Builder().setMaxStreams(4).setAudioAttributes(aa).build();
-                      for (int i = 1; i <= 5; i++) {
+                      for (int i = 1; i <= NAMES.length; i++) {
+                          if (i == 6) continue;
                           File f = new File(c.getCacheDir(), "k" + i + ".wav");
-                          if (!f.exists() || f.length() < 100) write(f, gen(i));
+                          if (!f.exists() || f.length() < 100) write(f, gen(i == NAMES.length ? 100 : i));
                           ids[i] = pool.load(f.getPath(), 1);
                       }
                   } catch (Exception e) {
                       pool = null;
                   }
+              }
+
+              public void playCue() {
+                  try {
+                      if (pool != null && ids[NAMES.length] != 0) pool.play(ids[NAMES.length], 0.7f, 0.7f, 1, 0, 1.0f);
+                  } catch (Exception e) { }
               }
 
               public void play(int s, int vol) {
@@ -1680,7 +1761,23 @@ jobs:
               }
 
               static short[] gen(int kind) {
-                  int ms = kind == 1 ? 70 : (kind == 2 ? 45 : (kind == 3 ? 40 : (kind == 4 ? 35 : 110)));
+                  int ms;
+                  switch (kind) {
+                      case 1: ms = 70; break;
+                      case 2: ms = 45; break;
+                      case 3: ms = 40; break;
+                      case 4: ms = 35; break;
+                      case 5: ms = 110; break;
+                      case 7: ms = 90; break;
+                      case 8: ms = 35; break;
+                      case 9: ms = 260; break;
+                      case 10: ms = 60; break;
+                      case 11: ms = 120; break;
+                      case 12: ms = 100; break;
+                      case 13: ms = 55; break;
+                      case 100: ms = 80; break;
+                      default: ms = 100;
+                  }
                   int n = SR * ms / 1000;
                   short[] d = new short[n];
                   Random rnd = new Random(7);
@@ -1701,6 +1798,30 @@ jobs:
                       } else if (kind == 4) {
                           x = (rnd.nextDouble() * 2 - 1) * Math.exp(-t * 420) * 0.6
                               + Math.sin(2 * Math.PI * 2100 * t) * Math.exp(-t * 260) * 0.5;
+                      } else if (kind == 7) {
+                          double f = 350 + 1000 * (t / 0.09);
+                          phase += 2 * Math.PI * f / SR;
+                          x = Math.sin(phase) * Math.exp(-t * 28) * 0.8;
+                      } else if (kind == 8) {
+                          double sq = Math.sin(2 * Math.PI * 1800 * t) >= 0 ? 1 : -1;
+                          x = sq * Math.exp(-t * 90) * 0.35;
+                      } else if (kind == 9) {
+                          x = (Math.sin(2 * Math.PI * 880 * t) + 0.5 * Math.sin(2 * Math.PI * 2217 * t) + 0.25 * Math.sin(2 * Math.PI * 3520 * t)) * Math.exp(-t * 16) * 0.5;
+                      } else if (kind == 10) {
+                          x = (Math.sin(2 * Math.PI * 3200 * t) + 0.7 * Math.sin(2 * Math.PI * 4900 * t)) * Math.exp(-t * 110) * 0.5;
+                      } else if (kind == 11) {
+                          double f = 80 + 140 * Math.exp(-t * 45);
+                          phase += 2 * Math.PI * f / SR;
+                          x = Math.sin(phase) * Math.exp(-t * 28) * 0.95;
+                      } else if (kind == 12) {
+                          double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+                          x = Math.sin(2 * Math.PI * 1500 * t + 3 * Math.sin(2 * Math.PI * 30 * t)) * w * 0.55;
+                      } else if (kind == 13) {
+                          double tt = t < 0.012 ? t : t - 0.012;
+                          x = (rnd.nextDouble() * 2 - 1) * Math.exp(-tt * 500) * 0.5 + Math.sin(2 * Math.PI * (t < 0.012 ? 1200 : 700) * tt) * Math.exp(-tt * 200) * 0.5;
+                      } else if (kind == 100) {
+                          double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+                          x = (Math.sin(2 * Math.PI * 1320 * t) + Math.sin(2 * Math.PI * 1760 * t)) * w * 0.5;
                       } else {
                           double w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
                           x = (Math.sin(2 * Math.PI * 523 * t) + 0.3 * Math.sin(2 * Math.PI * 1046 * t)) * w * 0.55;
@@ -1778,7 +1899,7 @@ jobs:
             (gradle assembleDebug --no-daemon > build-a.log 2>&1; echo EXIT=$? >> build-a.log) || true
             tail -3 build-a.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testA.apk
-            sed -i "s/versionCode 7/versionCode 8/; s/versionName '2.5'/versionName '2.6'/" app/build.gradle
+            sed -i "s/versionCode 8/versionCode 9/; s/versionName '2.6'/versionName '2.7'/" app/build.gradle
             (gradle assembleDebug --no-daemon > build-b.log 2>&1; echo EXIT=$? >> build-b.log) || true
             tail -3 build-b.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testB.apk
@@ -1821,22 +1942,21 @@ jobs:
           EOF_P
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
-            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.5.apk
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.6.apk
             BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.5.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.5.apk; ls -l keyboard/keyboard-2.5.apk; sha256sum keyboard/keyboard-2.5.apk) > keyboard/build-info-2.5.txt 2>&1 || true
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.6.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.6.apk; ls -l keyboard/keyboard-2.6.apk; sha256sum keyboard/keyboard-2.6.apk) > keyboard/build-info-2.6.txt 2>&1 || true
           fi
-          echo "7 2.5" > keyboard/version.txt
           if [ -f /tmp/testA.apk ] && [ -f /tmp/testB.apk ]; then
             mkdir -p keyboard/updtest
             cp /tmp/testA.apk keyboard/updtest/keyboard-testA.apk
-            cp /tmp/testB.apk keyboard/updtest/keyboard-2.6.apk
-            echo "8 2.6" > keyboard/updtest/version.txt
+            cp /tmp/testB.apk keyboard/updtest/keyboard-2.7.apk
+            echo "9 2.7" > keyboard/updtest/version.txt
           fi
           git add keyboard
           git commit -m "Publish keyboard apk and build log" || echo nothing
           git pull --rebase
           git push
-          test -f keyboard/keyboard-2.5.apk
+          test -f keyboard/keyboard-2.6.apk
   emulator:
     needs: build
     runs-on: ubuntu-latest
@@ -1976,6 +2096,7 @@ jobs:
               return r
 
           # ---------- PART A: long press on delete clears everything ----------
+          open_settings()
           r = typing()
           descs(r, 'DBG_TYPING')
           print('MODE_READY', find(r, 'شين') is not None, flush=True)
@@ -1983,8 +2104,10 @@ jobs:
           print('TOPBAR_KEYS', sorted([(x1, d[:12]) for d, t, c, x1, y1, x2, y2 in nodes(r) if 250 < y1 < 320 and d]), flush=True)
           top = sorted([(x1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 150 and d and ('الحافظة' in d or 'الإعدادات' in d or 'المفضلة' in d or 'تكلم' in d or 'عربي' in d or d == 'EN' or 'صوت الضغط' in d)])
           print('TOPBAR_L2R', [d for x, d in top], flush=True)
+          sh('logcat', '-c')
           for i in range(5):
               tapxy(find(dump(), 'شين'), 1.0)
+          print('LAT_UP_TO_COMMIT_MS', kblog('keylat')[-6:], flush=True)
           print('AFTER_5_TAPS', repr(edit_text(dump())), flush=True)
           bs = find(dump(), 'مسح')
           print('DELETE_KEY', bs, flush=True)
@@ -2032,6 +2155,16 @@ jobs:
           tapxy(p, 2.5)
           r = dump()
           print('AFTER_PICK_DROP', find(r, 'قطرة ماء'), flush=True)
+
+          # ---------- PART B3: new sounds ----------
+          NEW = ['فقاعة', 'تيك إلكتروني', 'جرس صغير', 'نقرة زجاج', 'طبلة خفيفة', 'صفارة قصيرة', 'نقرة قلم']
+          sh('logcat', '-c')
+          for n in NEW:
+              r, p = scroll_to(n, True, 10)
+              tapxy(p, 2.5)
+              r = dump()
+              print('NEWSOUND_PICK', n, find(r, n), flush=True)
+          print('NEWSOUND_PLAYLOG', kblog('sound play')[-12:], flush=True)
 
           # ---------- PART B2: update button ----------
           r, upd = scroll_to('تحديث لوحة المفاتيح', True, 10)
@@ -2147,6 +2280,34 @@ jobs:
           print('TB_TYPING_BEFORE', repr(before), 'AFTER', repr(after), flush=True)
           print('PREFS', sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml').replace('\n', ' ')[:600], flush=True)
 
+          # ---------- PART E2: TalkBack tap setting ----------
+          def tb_field():
+              return edit_text(dump())
+          def prefs_set(double):
+              sh('shell', 'am', 'force-stop', 'eg.afefe.keyboard')
+              cur = sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml')
+              print('E2_PREFS_RAW', cur.replace('\n', ' ')[:300], flush=True)
+          print('E2_SINGLE_BEFORE', repr(tb_field()), flush=True)
+          r = dump(); p = find(r, 'شين')
+          sh('logcat', '-c')
+          tapxy(p, 3)
+          a1 = tb_field()
+          print('E2_SINGLE_ONE_ADB_TAP', repr(a1), 'LAT', kblog('keylat')[-3:], flush=True)
+          dbltap(p, 0.10); time.sleep(3)
+          a2 = tb_field()
+          print('E2_SINGLE_AFTER_DBLTAP', repr(a2), 'LAT', kblog('keylat')[-4:], flush=True)
+          print('E2_DELTA_ONE_TAP', len(a1) - len(before if False else ''), flush=True)
+          # double mode
+          sh('shell', 'am', 'force-stop', 'eg.afefe.keyboard')
+          pf = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"tapdbl\" value=\"true\" /></map>"
+          sh('shell', 'run-as', 'eg.afefe.keyboard', 'sh', '-c', "cat > shared_prefs/kb.xml <<'XEOF'\n" + pf + "\nXEOF")
+          print('E2_PREFS_DBL', sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml')[:200].replace('\n', ' '), flush=True)
+          open_settings(); time.sleep(3)
+          typing(); time.sleep(3)
+          r = dump(); p = find(r, 'شين'); b0 = tb_field()
+          tapxy(p, 3); c1 = tb_field()
+          dbltap(p, 0.10); time.sleep(3); c2 = tb_field()
+          print('E2_DBLMODE one_adb_tap', repr(c1), 'then_dbltap', repr(c2), 'start', repr(b0), flush=True)
           # ---------- PART F: password field refuses dictation ----------
           sh('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', '')
           sh('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '0')
@@ -2202,7 +2363,7 @@ jobs:
           set -x
           adb wait-for-device
           adb shell settings put secure show_ime_with_hard_keyboard 1
-          adb install -r keyboard/keyboard-2.5.apk
+          adb install -r keyboard/keyboard-2.6.apk
           adb shell pm list packages | grep eg.afefe.keyboard
           adb shell pm grant eg.afefe.keyboard android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard android.permission.READ_MEDIA_IMAGES
@@ -2217,7 +2378,7 @@ jobs:
           adb shell ime set eg.afefe.keyboard/.KeyboardService
           adb shell ime list -s
           sleep 8
-          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.6.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^8' && break; sleep 10; done
+          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.7.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^9' && break; sleep 10; done
           ls -l /tmp/chk.apk || true
           python3 emukb28.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard|KB:" | tail -80
@@ -2242,4 +2403,3 @@ jobs:
           git commit -m "Keyboard emulator log" || echo nothing
           git pull --rebase
           git push
-# plain recognizer rebuild
