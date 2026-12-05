@@ -1,4 +1,4 @@
-name: build-keyboard-12
+name: build-keyboard-13
 on:
   push:
     paths:
@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard'
                   minSdk 26
                   targetSdk 34
-                  versionCode 3
-                  versionName '2.1'
+                  versionCode 4
+                  versionName '2.2'
               }
               signingConfigs {
                   release {
@@ -549,7 +549,7 @@ jobs:
               }
 
               List<Key> mir(List<Key> l) {
-                  if (!prefs.mirror()) return l;
+                  if (prefs.mirror()) return l;
                   ArrayList<Key> r = new ArrayList<Key>(l);
                   java.util.Collections.reverse(r);
                   return r;
@@ -1571,7 +1571,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: write test script
         run: |
-          cat > emukb19.py <<'EOF_E'
+          cat > emukb20.py <<'EOF_E'
           import subprocess, time, re
           import xml.etree.ElementTree as ET
 
@@ -1647,6 +1647,7 @@ jobs:
           print('MIRROR_STATE', find(r, 'اعكس'), flush=True)
           r = typing()
           print('MIRROR_OFF shin=%s ta=%s' % (keyx(r, 'شين'), keyx(r, 'طاء')), flush=True)
+          print('TOPBAR_OFF', [(d or t)[:18] + '@' + str(x) for d, t, c, x, y in sorted(nodes(r), key=lambda n: n[4]) if y < 330 and (d or t)][:14], flush=True)
           print('MIRROR_LOG_OFF', [x for x in kblog() if 'rebuild' in x][-2:], flush=True)
 
           open_settings()
@@ -1658,6 +1659,7 @@ jobs:
           print('MIRROR_STATE2', find(r, 'اعكس'), flush=True)
           r = typing()
           print('MIRROR_ON shin=%s ta=%s' % (keyx(r, 'شين'), keyx(r, 'طاء')), flush=True)
+          print('ROW1_ON', [(d or t)[:12] + '@' + str(x) for d, t, c, x, y in sorted(nodes(r), key=lambda n: -n[3]) if y < 400 and (d or t)][:12], flush=True)
           print('MIRROR_LOG_ON', [x for x in kblog() if 'rebuild' in x][-2:], flush=True)
           print('DONE', flush=True)
           EOF_E
@@ -1677,7 +1679,7 @@ jobs:
           adb shell settings put secure accessibility_enabled 1
           adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
           sleep 8
-          python3 emukb19.py
+          python3 emukb20.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard|KB:" | tail -80
           EOF_E
       - name: emulator test
@@ -1687,14 +1689,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash emukb.sh > emukb19-out.txt 2>&1
+          script: bash emukb.sh > emukb20-out.txt 2>&1
       - name: publish emulator log
         if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           mkdir -p keyboard/emu
-          cp emukb19-out.txt keyboard/emu/emukb19-log.txt || echo "no log" > keyboard/emu/emukb19-log.txt
+          cp emukb20-out.txt keyboard/emu/emukb20-log.txt || echo "no log" > keyboard/emu/emukb20-log.txt
           cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
           git add keyboard/emu
           git commit -m "Keyboard emulator log" || echo nothing
