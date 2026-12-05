@@ -1931,6 +1931,7 @@ jobs:
           # ---------- PART A: long press on delete clears everything ----------
           r = typing()
           print('MODE_READY', find(r, 'شين') is not None, flush=True)
+          print('TOPBAR_ALL', [(x1, y1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 260 and d], flush=True)
           top = sorted([(x1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 150 and d and ('الحافظة' in d or 'الإعدادات' in d or 'المفضلة' in d or 'تكلم' in d or 'عربي' in d or d == 'EN' or 'صوت الضغط' in d)])
           print('TOPBAR_L2R', [d for x, d in top], flush=True)
           for i in range(5):
@@ -1984,10 +1985,7 @@ jobs:
           print('AFTER_PICK_DROP', find(r, 'قطرة ماء'), flush=True)
 
           # ---------- PART B2: update button ----------
-          for i in range(5):
-              swipe(False)
-          r = dump()
-          upd = find(r, 'تحديث لوحة المفاتيح')
+          r, upd = scroll_to('تحديث لوحة المفاتيح', True, 10)
           print('UPDATE_BTN', upd, flush=True)
           perm = find(r, 'السماح بتثبيت التحديثات')
           print('INSTALL_PERM_BTN', perm, flush=True)
@@ -2001,7 +1999,7 @@ jobs:
           r = typing()
           on = rowdump(r, 'MIRROR_ON_ROW2')
           r = open_settings()
-          p = find(r, 'اعكس')
+          r, p = scroll_to('اعكس', True, 10)
           print('MIRROR_BTN', p, flush=True)
           tapxy(p, 3)
           r = dump()
@@ -2010,7 +2008,7 @@ jobs:
           off = rowdump(r, 'MIRROR_OFF_ROW2')
           print('REVERSED', on == list(reversed(off)), 'SAME', on == off, flush=True)
           r = open_settings()
-          p = find(r, 'اعكس')
+          r, p = scroll_to('اعكس', True, 10)
           tapxy(p, 3)
           r = dump()
           print('MIRROR_LABEL_ON', find(r, 'اعكس'), flush=True)
@@ -2039,6 +2037,14 @@ jobs:
              'com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService')
           sh('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1')
           time.sleep(12)
+          for _k in range(3):
+              _r = dump()
+              _p = find(_r, 'Don') or find(_r, 'Allow') or find(_r, 'Got it') or find(_r, 'Not now')
+              print('TB_DIALOG', _p, flush=True)
+              if not _p: break
+              tapxy(_p, 3)
+          open_settings()
+          typing(); time.sleep(3)
           acc = sh('shell', 'dumpsys', 'accessibility')
           print('A11Y_MARVIN', [l.strip() for l in acc.split('\n') if 'marvin' in l][:6], flush=True)
           print('A11Y_BOUND', [l.strip() for l in acc.split('\n') if 'bound' in l.lower()][:6], flush=True)
