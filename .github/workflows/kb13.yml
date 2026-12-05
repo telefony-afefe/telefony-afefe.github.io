@@ -1,4 +1,4 @@
-name: build-keyboard-14
+name: build-keyboard-15
 on:
   push:
     paths:
@@ -1571,7 +1571,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: write test script
         run: |
-          cat > emukb21.py <<'EOF_E'
+          cat > emukb22.py <<'EOF_E'
           import subprocess, time, re
           import xml.etree.ElementTree as ET
 
@@ -1596,13 +1596,13 @@ jobs:
                   if not b:
                       continue
                   x1, y1, x2, y2 = [int(v) for v in b.groups()]
-                  out.append((n.get('content-desc', ''), n.get('text', ''), n.get('class', ''), (x1 + x2) // 2, (y1 + y2) // 2))
+                  out.append((n.get('content-desc', ''), n.get('text', ''), n.get('class', ''), x1, y1, x2, y2))
               return out
 
-          def edit(root):
-              for d, t, c, x, y in nodes(root):
-                  if c.endswith('EditText'):
-                      return (x, y)
+          def find(root, sub):
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if sub in d or sub in t:
+                      return ((x1 + x2) // 2, (y1 + y2) // 2, d or t)
               return None
 
           def tapxy(p, wait=3):
@@ -1612,53 +1612,64 @@ jobs:
               time.sleep(wait)
               return True
 
+          def edit(root):
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if c.endswith('EditText'):
+                      return ((x1 + x2) // 2, (y1 + y2) // 2)
+              return None
+
           ROW2 = ['شين', 'سين', 'ياء', 'باء', 'لام', 'ألف', 'تاء', 'نون', 'ميم', 'كاف', 'طاء']
-          ROW1 = ['ضاد', 'صاد', 'ثاء', 'قاف', 'فاء', 'غين', 'عين', 'هاء', 'خاء', 'حاء', 'جيم']
 
-          def order(root, names):
+          def rowdump(root, tag):
               got = []
-              for d, t, c, x, y in nodes(root):
-                  if d in names:
-                      got.append((x, d))
+              for d, t, c, x1, y1, x2, y2 in nodes(root):
+                  if d in ROW2:
+                      got.append((x1, d, y1, y2))
               got.sort()
-              return [n for x, n in got], got
+              print(tag, [(d, x) for x, d, y1, y2 in got], flush=True)
+              return [d for x, d, y1, y2 in got]
 
-          def show_kb():
+          def rebuild_lang(r):
+              for i in range(2):
+                  p = find(r, 'تغيير اللغة')
+                  if p:
+                      tapxy(p, 3)
+                      r = dump()
+              return r
+
+          def show():
               sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard/.SettingsActivity')
               time.sleep(4)
               r = dump()
               tapxy(edit(r), 4)
               return dump()
 
-          def set_mirror(v):
-              xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"mirror\" value=\"%s\" />\n</map>\n" % ("true" if v else "false")
-              sh('shell', 'run-as', 'eg.afefe.keyboard', 'mkdir', '-p', 'shared_prefs')
-              p = subprocess.run(['adb', 'shell', 'run-as', 'eg.afefe.keyboard', 'sh', '-c', 'cat > shared_prefs/kb.xml'],
-                                 input=xml, capture_output=True, text=True)
-              print('SET_MIRROR', v, 'err=', p.stderr.strip()[:80], flush=True)
-              sh('shell', 'am', 'force-stop', 'eg.afefe.keyboard')
-              time.sleep(2)
-
-          sh('shell', 'pm', 'grant', 'eg.afefe.keyboard', 'android.permission.RECORD_AUDIO')
           sh('logcat', '-c')
-          set_mirror(True)
-          r = show_kb()
-          o2, g2 = order(r, ROW2)
-          o1, g1 = order(r, ROW1)
-          print('ON_ROW2', o2, flush=True)
-          print('ON_ROW2_X', [(n, x) for x, n in g2], flush=True)
-          print('ON_ROW1', o1, flush=True)
-          print('ON_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'rebuild' in x][-2:], flush=True)
+          r = show()
+          a = rowdump(r, 'STATE1_ROW2')
+          print('STATE1_MIRROR', find(r, 'اعكس'), flush=True)
+          print('STATE1_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'rebuild' in x][-2:], flush=True)
 
-          set_mirror(False)
-          r = show_kb()
-          o2b, g2b = order(r, ROW2)
-          o1b, g1b = order(r, ROW1)
-          print('OFF_ROW2', o2b, flush=True)
-          print('OFF_ROW2_X', [(n, x) for x, n in g2b], flush=True)
-          print('OFF_ROW1', o1b, flush=True)
-          print('OFF_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'rebuild' in x][-2:], flush=True)
-          print('REVERSED', o2 == list(reversed(o2b)), flush=True)
+          r = dump()
+          p = find(r, 'اعكس')
+          tapxy(p, 3)
+          r = dump()
+          print('STATE2_MIRROR', find(r, 'اعكس'), flush=True)
+          tapxy(edit(r), 4)
+          r = rebuild_lang(dump())
+          b = rowdump(r, 'STATE2_ROW2')
+          print('STATE2_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'rebuild' in x][-3:], flush=True)
+          print('REVERSED', a == list(reversed(b)), 'SAME', a == b, flush=True)
+
+          r = dump()
+          p = find(r, 'اعكس')
+          tapxy(p, 3)
+          r = dump()
+          print('STATE3_MIRROR', find(r, 'اعكس'), flush=True)
+          tapxy(edit(r), 4)
+          r = rebuild_lang(dump())
+          c3 = rowdump(r, 'STATE3_ROW2')
+          print('BACK_TO_START', c3 == a, flush=True)
           print('DONE', flush=True)
           EOF_E
           cat > emukb.sh <<'EOF_E'
@@ -1677,7 +1688,7 @@ jobs:
           adb shell settings put secure accessibility_enabled 1
           adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
           sleep 8
-          python3 emukb21.py
+          python3 emukb22.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard|KB:" | tail -80
           EOF_E
       - name: emulator test
@@ -1687,14 +1698,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash emukb.sh > emukb21-out.txt 2>&1
+          script: bash emukb.sh > emukb22-out.txt 2>&1
       - name: publish emulator log
         if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           mkdir -p keyboard/emu
-          cp emukb21-out.txt keyboard/emu/emukb21-log.txt || echo "no log" > keyboard/emu/emukb21-log.txt
+          cp emukb22-out.txt keyboard/emu/emukb22-log.txt || echo "no log" > keyboard/emu/emukb22-log.txt
           cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
           git add keyboard/emu
           git commit -m "Keyboard emulator log" || echo nothing
