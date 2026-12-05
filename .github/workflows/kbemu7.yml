@@ -1583,12 +1583,12 @@ jobs:
                   col.addView(text("اللوحة بتستخدم الإنترنت في حاجة واحدة بس: لما تضغط زرار التحديث، بتسأل السايت لو فيه نسخة أحدث وتنزلها. مفيش أي حاجة تانية بتطلع من تليفونك، واللي بتكتبه والحافظة بيفضلوا على تليفونك بس. إذن الميكروفون بيتستخدم بس لما تضغط زرار تكلم، وإذن الصور بس عشان زرار صورة الشاشة.", 18, false));
               }
 
-              @Override
               boolean imagesOk() {
                   String p = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_IMAGES" : Manifest.permission.READ_EXTERNAL_STORAGE;
                   return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
               }
 
+              @Override
               public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
                   if (rc == 8) { say(imagesOk() ? "الصور مسموحة" : "الصور لسه مش مسموحة"); fill(); return; }
                   boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
