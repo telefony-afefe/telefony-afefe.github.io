@@ -10,5 +10,5 @@ V2 Signer: certificate DN: CN=Afefe Apps, O=Afefe, C=EG
 V2 Signer: certificate SHA-256 digest: 87a4612d36637f226e0e15d0f81e5b9c8ed0c82b95495d49bdab8674a9941fe9
 V2 Signer: certificate SHA-1 digest: 9d01af6290504879f63caafa8efad79429149cfe
 V2 Signer: certificate MD5 digest: f29bdfc4468065b1ef9be7838f7d0e24
--rw-r--r-- 1 runner runner 51605 Dec  5 18:54 keyboard/keyboard-2.6.apk
-e4e086510c3a1282eb2fae20d475a67347e8e73c6089487413678e3ff67acae6  keyboard/keyboard-2.6.apk
+-rw-r--r-- 1 runner runner 51693 Dec  5 19:22 keyboard/keyboard-2.6.apk
+614caa7935a7cdcd7c5eec8ceda5f5b2c075e8b59b7e2539c61e508adcb4b969  keyboard/keyboard-2.6.apk
