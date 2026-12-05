@@ -1,4 +1,4 @@
-name: build-keyboard-13
+name: build-keyboard-14
 on:
   push:
     paths:
@@ -1571,7 +1571,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: write test script
         run: |
-          cat > emukb20.py <<'EOF_E'
+          cat > emukb21.py <<'EOF_E'
           import subprocess, time, re
           import xml.etree.ElementTree as ET
 
@@ -1599,10 +1599,10 @@ jobs:
                   out.append((n.get('content-desc', ''), n.get('text', ''), n.get('class', ''), (x1 + x2) // 2, (y1 + y2) // 2))
               return out
 
-          def find(root, sub):
+          def edit(root):
               for d, t, c, x, y in nodes(root):
-                  if sub in d or sub in t:
-                      return (x, y, d or t)
+                  if c.endswith('EditText'):
+                      return (x, y)
               return None
 
           def tapxy(p, wait=3):
@@ -1612,55 +1612,53 @@ jobs:
               time.sleep(wait)
               return True
 
-          def edit(root):
+          ROW2 = ['شين', 'سين', 'ياء', 'باء', 'لام', 'ألف', 'تاء', 'نون', 'ميم', 'كاف', 'طاء']
+          ROW1 = ['ضاد', 'صاد', 'ثاء', 'قاف', 'فاء', 'غين', 'عين', 'هاء', 'خاء', 'حاء', 'جيم']
+
+          def order(root, names):
+              got = []
               for d, t, c, x, y in nodes(root):
-                  if c.endswith('EditText'):
-                      return (x, y)
-              return None
+                  if d in names:
+                      got.append((x, d))
+              got.sort()
+              return [n for x, n in got], got
 
-          def keyx(root, desc):
-              for d, t, c, x, y in nodes(root):
-                  if d == desc:
-                      return x
-              return None
-
-          def kblog():
-              return [x.strip() for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if x.strip()]
-
-          def open_settings():
+          def show_kb():
               sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard/.SettingsActivity')
-              time.sleep(5)
-
-          def typing():
+              time.sleep(4)
               r = dump()
-              p = edit(r)
-              tapxy(p, 3)
+              tapxy(edit(r), 4)
               return dump()
 
-          open_settings()
-          r = dump()
-          print('SET_ITEMS', [(d or t)[:40] for d, t, c, x, y in nodes(r) if (d or t)][:25], flush=True)
-          m = find(r, 'اعكس')
-          print('MIRROR_BTN', m, flush=True)
-          tapxy(m, 3)
-          r = dump()
-          print('MIRROR_STATE', find(r, 'اعكس'), flush=True)
-          r = typing()
-          print('MIRROR_OFF shin=%s ta=%s' % (keyx(r, 'شين'), keyx(r, 'طاء')), flush=True)
-          print('TOPBAR_OFF', [(d or t)[:18] + '@' + str(x) for d, t, c, x, y in sorted(nodes(r), key=lambda n: n[4]) if y < 330 and (d or t)][:14], flush=True)
-          print('MIRROR_LOG_OFF', [x for x in kblog() if 'rebuild' in x][-2:], flush=True)
+          def set_mirror(v):
+              xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"mirror\" value=\"%s\" />\n</map>\n" % ("true" if v else "false")
+              sh('shell', 'run-as', 'eg.afefe.keyboard', 'mkdir', '-p', 'shared_prefs')
+              p = subprocess.run(['adb', 'shell', 'run-as', 'eg.afefe.keyboard', 'sh', '-c', 'cat > shared_prefs/kb.xml'],
+                                 input=xml, capture_output=True, text=True)
+              print('SET_MIRROR', v, 'err=', p.stderr.strip()[:80], flush=True)
+              sh('shell', 'am', 'force-stop', 'eg.afefe.keyboard')
+              time.sleep(2)
 
-          open_settings()
-          r = dump()
-          m = find(r, 'اعكس')
-          print('MIRROR_BTN2', m, flush=True)
-          tapxy(m, 3)
-          r = dump()
-          print('MIRROR_STATE2', find(r, 'اعكس'), flush=True)
-          r = typing()
-          print('MIRROR_ON shin=%s ta=%s' % (keyx(r, 'شين'), keyx(r, 'طاء')), flush=True)
-          print('ROW1_ON', [(d or t)[:12] + '@' + str(x) for d, t, c, x, y in sorted(nodes(r), key=lambda n: -n[3]) if y < 400 and (d or t)][:12], flush=True)
-          print('MIRROR_LOG_ON', [x for x in kblog() if 'rebuild' in x][-2:], flush=True)
+          sh('shell', 'pm', 'grant', 'eg.afefe.keyboard', 'android.permission.RECORD_AUDIO')
+          sh('logcat', '-c')
+          set_mirror(True)
+          r = show_kb()
+          o2, g2 = order(r, ROW2)
+          o1, g1 = order(r, ROW1)
+          print('ON_ROW2', o2, flush=True)
+          print('ON_ROW2_X', [(n, x) for x, n in g2], flush=True)
+          print('ON_ROW1', o1, flush=True)
+          print('ON_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'rebuild' in x][-2:], flush=True)
+
+          set_mirror(False)
+          r = show_kb()
+          o2b, g2b = order(r, ROW2)
+          o1b, g1b = order(r, ROW1)
+          print('OFF_ROW2', o2b, flush=True)
+          print('OFF_ROW2_X', [(n, x) for x, n in g2b], flush=True)
+          print('OFF_ROW1', o1b, flush=True)
+          print('OFF_LOG', [x for x in sh('logcat', '-d', '-s', 'KB:I').split('\n') if 'rebuild' in x][-2:], flush=True)
+          print('REVERSED', o2 == list(reversed(o2b)), flush=True)
           print('DONE', flush=True)
           EOF_E
           cat > emukb.sh <<'EOF_E'
@@ -1679,7 +1677,7 @@ jobs:
           adb shell settings put secure accessibility_enabled 1
           adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
           sleep 8
-          python3 emukb20.py
+          python3 emukb21.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard|KB:" | tail -80
           EOF_E
       - name: emulator test
@@ -1689,14 +1687,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash emukb.sh > emukb20-out.txt 2>&1
+          script: bash emukb.sh > emukb21-out.txt 2>&1
       - name: publish emulator log
         if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           mkdir -p keyboard/emu
-          cp emukb20-out.txt keyboard/emu/emukb20-log.txt || echo "no log" > keyboard/emu/emukb20-log.txt
+          cp emukb21-out.txt keyboard/emu/emukb21-log.txt || echo "no log" > keyboard/emu/emukb21-log.txt
           cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
           git add keyboard/emu
           git commit -m "Keyboard emulator log" || echo nothing
