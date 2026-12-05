@@ -1906,6 +1906,9 @@ jobs:
               print(tag, [(d, x) for x, d in got], flush=True)
               return [d for x, d in got]
 
+          def descs(r, tag):
+              print(tag, [(y1, (d or t)[:28]) for d, t, c, x1, y1, x2, y2 in nodes(r) if (d or t)][:40], flush=True)
+
           def open_settings():
               sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard/.SettingsActivity')
               time.sleep(4)
@@ -1930,6 +1933,7 @@ jobs:
 
           # ---------- PART A: long press on delete clears everything ----------
           r = typing()
+          descs(r, 'DBG_TYPING')
           print('MODE_READY', find(r, 'شين') is not None, flush=True)
           print('TOPBAR_ALL', [(x1, y1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 260 and d], flush=True)
           top = sorted([(x1, d) for d, t, c, x1, y1, x2, y2 in nodes(r) if y1 < 150 and d and ('الحافظة' in d or 'الإعدادات' in d or 'المفضلة' in d or 'تكلم' in d or 'عربي' in d or d == 'EN' or 'صوت الضغط' in d)])
@@ -1999,7 +2003,9 @@ jobs:
           r = typing()
           on = rowdump(r, 'MIRROR_ON_ROW2')
           r = open_settings()
+          descs(r, 'DBG_SETTINGS_TOP')
           r, p = scroll_to('اعكس', True, 10)
+          descs(r, 'DBG_AFTER_SCROLL')
           print('MIRROR_BTN', p, flush=True)
           tapxy(p, 3)
           r = dump()
@@ -2042,7 +2048,7 @@ jobs:
               _p = find(_r, 'Don') or find(_r, 'Allow') or find(_r, 'Got it') or find(_r, 'Not now')
               print('TB_DIALOG', _p, flush=True)
               if not _p: break
-              tapxy(_p, 3)
+              dbltap(_p); time.sleep(3)
           open_settings()
           typing(); time.sleep(3)
           acc = sh('shell', 'dumpsys', 'accessibility')
@@ -2097,6 +2103,7 @@ jobs:
           adb shell pm list packages | grep eg.afefe.keyboard
           adb shell pm grant eg.afefe.keyboard android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard android.permission.READ_MEDIA_IMAGES
+          adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS || true
           adb shell mkdir -p /sdcard/Pictures/Screenshots
           adb shell screencap -p /sdcard/Pictures/Screenshots/Screenshot_test.png
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshots/Screenshot_test.png || true
