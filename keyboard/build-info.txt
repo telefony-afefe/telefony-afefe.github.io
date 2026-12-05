@@ -1,10 +1,11 @@
-package: name='eg.afefe.keyboard' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+package: name='eg.afefe.keyboard' versionCode='2' versionName='2.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 targetSdkVersion:'34'
 uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.RECORD_AUDIO'
 application-label:'لوحة مفاتيح عفيفي'
-Verifies
-Verified using v1 scheme (JAR signing): false
-Verified using v2 scheme (APK Signature Scheme v2): true
-Verified using v3 scheme (APK Signature Scheme v3): false
--rw-r--r-- 1 runner runner 38385 Dec  4 19:37 keyboard/keyboard.apk
-4cd063adc2c0f603bec9aee915f92b577df4719c81c04232e8ded0bfd1b6f4c3  keyboard/keyboard.apk
+V2 Signer: certificate DN: CN=Afefe Apps, O=Afefe, C=EG
+V2 Signer: certificate SHA-256 digest: 87a4612d36637f226e0e15d0f81e5b9c8ed0c82b95495d49bdab8674a9941fe9
+V2 Signer: certificate SHA-1 digest: 9d01af6290504879f63caafa8efad79429149cfe
+V2 Signer: certificate MD5 digest: f29bdfc4468065b1ef9be7838f7d0e24
+-rw-r--r-- 1 runner runner 40885 Dec  5 09:12 keyboard/keyboard.apk
+8a01ec678235e52bb99b552575e3f33d0dd52cda450a46924ec355ce9a2891a7  keyboard/keyboard.apk
