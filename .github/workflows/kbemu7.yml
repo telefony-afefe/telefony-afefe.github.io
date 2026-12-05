@@ -672,7 +672,6 @@ jobs:
                   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, arabic ? "ar-EG" : "en-US");
                   i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-                  i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
                   i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
                   final Intent fi = i;
                   announce("اتكلم دلوقتي");
