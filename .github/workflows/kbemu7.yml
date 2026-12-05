@@ -1293,7 +1293,7 @@ jobs:
                       final String res = txt;
                       runOnUiThread(new Runnable() { public void run() {
                           if (res == null || res.length() == 0) { say("مش قادر أوصل للسايت، جرب تاني بعد شوية"); return; }
-                          String[] parts = res.split("\\s+");
+                          String[] parts = res.trim().split(" +");
                           int remote = 0;
                           try { remote = Integer.parseInt(parts[0].trim()); } catch (Exception e) { }
                           int mine = myVersion();
