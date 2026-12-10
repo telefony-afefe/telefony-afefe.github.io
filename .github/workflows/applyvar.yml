@@ -1,0 +1,53 @@
+name: apply-variant
+on:
+  push:
+    paths:
+      - '.github/workflows/applyvar.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: rewrite keyboard workflow to variant package
+        run: |
+          python3 - <<'PY'
+          import io, difflib
+          p = '.github/workflows/kbemu7.yml'
+          s = io.open(p, encoding='utf-8').read()
+          orig = s
+          def rep(old, new, want):
+              global s
+              n = s.count(old)
+              assert n == want, ('count', old[:60], n, want)
+              s = s.replace(old, new)
+          rep("name: build-keyboard-211", "name: build-keyboard-212", 1)
+          rep('''sed -i "s/versionCode 13/versionCode 14/; s/versionName '2.11'/versionName '2.12'/" app/build.gradle''',
+              '''sed -i "s/versionCode 14/versionCode 15/; s/versionName '2.12'/versionName '2.13'/" app/build.gradle''', 1)
+          rep("                  versionCode 13\n                  versionName '2.11'",
+              "                  versionCode 14\n                  versionName '2.12'", 1)
+          rep("keyboard/keyboard-2.11.apk", "keyboard/keyboard-2.12.apk", 7)
+          rep("keyboard/build-info-2.11.txt", "keyboard/build-info-2.12.txt", 4)
+          rep("keyboard/updtest/keyboard-2.12.apk", "keyboard/updtest/keyboard-2.13.apk", 2)
+          rep('echo "14 2.12" > keyboard/updtest/version.txt', 'echo "15 2.13" > keyboard/updtest/version.txt', 1)
+          rep("updtest/version.txt | grep -q '^11'", "updtest/version.txt | grep -q '^15'", 1)
+          rep("'-d', 'keyboard/keyboard-2.6.apk'", "'-d', 'keyboard/keyboard-2.12.apk'", 1)
+          rep("eg.afefe.keyboard", "eg.afefe.keyboard2", 33)
+          rep('android:label="\u0644\u0648\u062d\u0629 \u0645\u0641\u0627\u062a\u064a\u062d \u0639\u0641\u064a\u0641\u064a"', 'android:label="\u0644\u0648\u062d\u0629 \u0645\u0641\u0627\u062a\u064a\u062d \u0639\u0641\u064a\u0641\u064a \u0662"', 3)
+          io.open(p, 'w', encoding='utf-8').write(s)
+          d = list(difflib.unified_diff(orig.split('\n'), s.split('\n'), lineterm='', n=0))
+          print('changed diff lines:', len(d))
+          for l in d[:200]:
+              print(l[:160])
+          print('OK')
+          PY
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add .github/workflows/kbemu7.yml
+          git commit -m "Variant: package eg.afefe.keyboard2, label 2, version 2.12"
+          git pull --rebase
+          git push
