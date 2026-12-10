@@ -1973,6 +1973,9 @@ jobs:
           </body>
           </html>
           EOF_P
+          VN=$(grep -o "versionName '[^']*'" app/build.gradle | head -1 | cut -d"'" -f2)
+          sed -i "s#href=\"keyboard.apk\"#href=\"keyboard-$VN.apk\"#" keyboard/index.html
+          grep -o 'href="keyboard[^"]*"' keyboard/index.html
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
             cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.7.apk
@@ -2476,6 +2479,38 @@ jobs:
           print('PW_VOICE_LOG', pl[-4:], flush=True)
           print('PW_REFUSED', any('refused in password' in l for l in pl), 'STARTED', any('startListening' in l for l in pl), flush=True)
 
+          # ---------- PART G0: the real update path, 2.6 -> 2.7 through the live feed ----------
+          def vcode0():
+              return [l.strip() for l in sh('shell', 'dumpsys', 'package', 'eg.afefe.keyboard').split('\n') if 'versionCode' in l][:1]
+          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.6.apk').strip(), flush=True)
+          sh('shell', 'appops', 'set', 'eg.afefe.keyboard', 'REQUEST_INSTALL_PACKAGES', 'allow')
+          print('G0_VC_BEFORE', vcode0(), flush=True)
+          sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity')
+          time.sleep(4)
+          sh('logcat', '-c')
+          r0 = None; p0 = None
+          for _i in range(40):
+              r0 = dump(); p0 = find(r0, 'تحديث، يدور')
+              if p0: break
+              swipe_up_area(True)
+          print('G0_UPD_BTN', p0, flush=True)
+          tapxy(p0, 6)
+          done0 = False
+          for _i in range(24):
+              time.sleep(5)
+              r0 = dump()
+              b0 = find(r0, 'Update') or find(r0, 'Install')
+              print('G0_POLL', _i, kblog('update')[-2:], b0, flush=True)
+              if b0 and ('Update' in b0[2] or 'Install' in b0[2]):
+                  print('G0_INSTALLER_TEXT', [(d or t)[:60] for d, t, c, x1, y1, x2, y2 in nodes(r0) if (d or t)][:14], flush=True)
+                  tapxy(b0, 14)
+                  done0 = True
+                  break
+          print('G0_TAPPED_INSTALLER', done0, flush=True)
+          time.sleep(8)
+          print('G0_VC_AFTER', vcode0(), flush=True)
+          print('G0_UPDATE_LOG', kblog('update')[-6:], flush=True)
+
           # ---------- PART G: update to a genuinely newer, same-key APK ----------
           print('UPD_INSTALL_A', sh('install', '-r', 'keyboard/updtest/keyboard-testA.apk').strip(), flush=True)
           sh('shell', 'appops', 'set', 'eg.afefe.keyboard', 'REQUEST_INSTALL_PACKAGES', 'allow')
@@ -2554,5 +2589,26 @@ jobs:
           cp emu-kb-*.png keyboard/emu/ 2>/dev/null || true
           git add keyboard/emu
           git commit -m "Keyboard emulator log" || echo nothing
+          git pull --rebase
+          git push
+  release:
+    needs: emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: publish update feed
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.7.txt | head -1 | tr -dc '0-9')
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.7.txt | head -1 | cut -d"'" -f2)
+          echo "feed version: [$VC] [$VN]"
+          if [ -z "$VC" ] || [ -z "$VN" ]; then echo "no version parsed, feed left alone"; exit 0; fi
+          printf '%s %s\n' "$VC" "$VN" > keyboard/version.txt
+          cat keyboard/version.txt
+          git add keyboard/version.txt
+          git commit -m "Update feed $VN" || echo nothing
           git pull --rebase
           git push
