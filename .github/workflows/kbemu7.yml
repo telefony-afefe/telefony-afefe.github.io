@@ -1,4 +1,4 @@
-name: build-keyboard-25
+name: build-keyboard-27
 on:
   push:
     paths:
@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard'
                   minSdk 26
                   targetSdk 34
-                  versionCode 8
-                  versionName '2.6'
+                  versionCode 9
+                  versionName '2.7'
               }
               signingConfigs {
                   release {
@@ -389,9 +389,9 @@ jobs:
               static final String[] A_CH = {"ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي",
                   "أ","إ","آ","ء","ئ","ؤ","ى","ة","ـ","لا"};
               static final String[] A_NM = {"ألف","باء","تاء","ثاء","جيم","حاء","خاء","دال","ذال","راء","زاي","سين","شين","صاد","ضاد","طاء","ظاء","عين","غين","فاء","قاف","كاف","لام","ميم","نون","هاء","واو","ياء",
-                  "ألف بهمزة فوق","ألف بهمزة تحت","ألف مد","همزة","همزة على ياء","همزة على واو","ألف مقصورة","تاء مربوطة","كشيدة","لام ألف"};
-              static final String[] HK = {"\u064E","\u064B","\u064F","\u064C","\u0650","\u064D","\u0651","\u0652"};
-              static final String[] HK_NM = {"فتحة","تنوين فتح","ضمة","تنوين ضم","كسرة","تنوين كسر","شدة","سكون"};
+                  "ألف بهمزة فوق","ألف بهمزة تحت","ألف مد","همزة على السطر","همزة على ياء","همزة على واو","ألف مقصورة","تاء مربوطة","كشيدة","لام ألف"};
+              static final String[] HK = {"\u064E","\u064F","\u0650","\u0651","\u0652","\u064B","\u064C","\u064D"};
+              static final String[] HK_NM = {"فتحة","ضمة","كسرة","شدة","سكون","تنوين فتح","تنوين ضم","تنوين كسر"};
               static final String[] EMOJI = {"😀","😁","😂","🤣","😊","😍","😘","😎","🤔","😢","😭","😡","😱","😴","🙄","😉","🙂","🤗","😇","🥰","😋","😜","🤩","😏","😌","😔","😞","😟","😤","😳","🥺","😰",
                   "🙏","👍","👎","👏","🙌","💪","👌","✌️","🤝","👋","🤲","🤷","❤️","💔","💕","💖","✨","🔥","⭐","🌙","☀️","🌹","🌸","🎉","🎁","🎂","🥳","📞","📱","💬","⏰","✅","❌","❓","❗","🏠","🚗","✈️","🕌","📿","☕","🍎","🍌","🍕","🍔"};
 
@@ -857,12 +857,12 @@ jobs:
                       r3.add(bs);
                       col.addView(row(true, 1f, r3, 22));
                       ArrayList<Key> hm = new ArrayList<Key>();
-                      String[] hmc = {"أ", "إ", "آ", "ء", "ئ", "ؤ", "ى", "ة", "لا", "ـ"};
+                      String[] hmc = {"أ", "إ", "آ", "ء", "ئ", "ؤ", "ى", "ة"};
                       for (String h : hmc) hm.add(letter(h));
-                      col.addView(row(true, 0.9f, mir(hm), 22));
+                      col.addView(row(true, 1f, mir(hm), 22));
                       ArrayList<Key> hk = new ArrayList<Key>();
                       for (int i = 0; i < HK.length; i++) hk.add(new Key("\u25CC" + HK[i], HK_NM[i], HK[i]));
-                      col.addView(row(true, 0.9f, mir(hk), 22));
+                      col.addView(row(true, 1f, mir(hk), 22));
                   } else {
                       col.addView(row(false, 1f, mir(letters("qwertyuiop", true)), 22));
                       col.addView(row(false, 1f, mir(letters("asdfghjkl", true)), 22));
@@ -1370,6 +1370,10 @@ jobs:
                   }
               }
 
+              String versionName() {
+                  try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+              }
+
               int myVersion() {
                   try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
               }
@@ -1530,6 +1534,7 @@ jobs:
                   TextView h = text("لوحة مفاتيح عفيفي", 28, true);
                   h.setAccessibilityHeading(true);
                   col.addView(h);
+                  col.addView(text("الإصدار " + versionName(), 20, false));
                   status = text("", 20, false);
                   status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                   col.addView(status);
@@ -1927,7 +1932,7 @@ jobs:
             (gradle assembleDebug --no-daemon > build-a.log 2>&1; echo EXIT=$? >> build-a.log) || true
             tail -3 build-a.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testA.apk
-            sed -i "s/versionCode 8/versionCode 9/; s/versionName '2.6'/versionName '2.7'/" app/build.gradle
+            sed -i "s/versionCode 9/versionCode 10/; s/versionName '2.7'/versionName '2.8'/" app/build.gradle
             (gradle assembleDebug --no-daemon > build-b.log 2>&1; echo EXIT=$? >> build-b.log) || true
             tail -3 build-b.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testB.apk
@@ -1970,21 +1975,21 @@ jobs:
           EOF_P
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
-            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.6.apk
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.7.apk
             BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.6.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.6.apk; ls -l keyboard/keyboard-2.6.apk; sha256sum keyboard/keyboard-2.6.apk) > keyboard/build-info-2.6.txt 2>&1 || true
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.7.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.7.apk; ls -l keyboard/keyboard-2.7.apk; sha256sum keyboard/keyboard-2.7.apk) > keyboard/build-info-2.7.txt 2>&1 || true
           fi
           if [ -f /tmp/testA.apk ] && [ -f /tmp/testB.apk ]; then
             mkdir -p keyboard/updtest
             cp /tmp/testA.apk keyboard/updtest/keyboard-testA.apk
-            cp /tmp/testB.apk keyboard/updtest/keyboard-2.7.apk
-            echo "9 2.7" > keyboard/updtest/version.txt
+            cp /tmp/testB.apk keyboard/updtest/keyboard-2.8.apk
+            echo "10 2.8" > keyboard/updtest/version.txt
           fi
           git add keyboard
           git commit -m "Publish keyboard apk and build log" || echo nothing
           git pull --rebase
           git push
-          test -f keyboard/keyboard-2.6.apk
+          test -f keyboard/keyboard-2.7.apk
   emulator:
     needs: build
     runs-on: ubuntu-latest
@@ -2160,6 +2165,7 @@ jobs:
           # ---------- PART B: sound picker ----------
           sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
           r = open_settings()
+          print('SET_VERSION_LINE', find(r, 'الإصدار'), flush=True)
           names = ['بدون صوت', 'قطرة ماء', 'نقرة خشب', 'نقرة ناعمة', 'نقرة ميكانيكية', 'نغمة هادية', 'صوت النظام']
           present = []
           for n in names:
@@ -2401,6 +2407,56 @@ jobs:
           sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard/.SettingsActivity', '--ez', 'settap', 'false')
           time.sleep(3)
 
+          # ---------- PART H: hamza and diacritics rows (build 2.7) ----------
+          HAMZA = [('ألف بهمزة فوق','\u0623'),('ألف بهمزة تحت','\u0625'),('ألف مد','\u0622'),('همزة على السطر','\u0621'),('همزة على ياء','\u0626'),('همزة على واو','\u0624'),('ألف مقصورة','\u0649'),('تاء مربوطة','\u0629')]
+          MARKS = [('فتحة','\u064E'),('ضمة','\u064F'),('كسرة','\u0650'),('شدة','\u0651'),('سكون','\u0652'),('تنوين فتح','\u064B'),('تنوين ضم','\u064C'),('تنوين كسر','\u064D')]
+          def clearfield():
+              b = find(dump(), 'مسح')
+              if b:
+                  sh('shell','input','swipe',str(b[0]),str(b[1]),str(b[0]),str(b[1]),'900')
+                  time.sleep(1.6)
+          def typekey(name, want, tag):
+              clearfield()
+              p = find(dump(), name)
+              if not p:
+                  print('H_TYPE', tag, name, 'KEY_MISSING', flush=True)
+                  return
+              dbltap(p, 0.10); time.sleep(1.8)
+              got = edit_text(dump()) or ''
+              print('H_TYPE', tag, name, 'GOT', repr(got[-4:]), 'OK', got.endswith(want), flush=True)
+          r = typing(); time.sleep(2)
+          hn = [n for n, _w in HAMZA]
+          mn = [n for n, _w in MARKS]
+          print('H_ORDER_HAMZA', [(d, y1) for d, t, c, x1, y1, x2, y2 in nodes(dump()) if d in hn], flush=True)
+          print('H_ORDER_MARKS', [(d, y1) for d, t, c, x1, y1, x2, y2 in nodes(dump()) if d in mn], flush=True)
+          def size_of(name):
+              for d, t, c, x1, y1, x2, y2 in nodes(dump()):
+                  if d == name:
+                      return (x2 - x1, y2 - y1, y1, y2)
+              return None
+          print('H_SIZE_HAMZA_KEY', size_of('ألف بهمزة فوق'), flush=True)
+          print('H_SIZE_MARK_KEY', size_of('فتحة'), flush=True)
+          print('H_SIZE_LETTER_KEY', size_of('شين'), flush=True)
+          print('H_SPACE_KEY', find(dump(), 'مسافة'), 'H_DEL_KEY', find(dump(), 'مسح'), flush=True)
+          print('H_FIELD_POS', edit(dump()), flush=True)
+          print('H_WM', sh('shell', 'wm', 'size').strip(), sh('shell', 'wm', 'density').strip(), flush=True)
+          for _n, _w in HAMZA:
+              typekey(_n, _w, 'HAMZA')
+          for _n, _w in MARKS:
+              typekey(_n, _w, 'MARK')
+          clearfield()
+          _p = find(dump(), 'شين')
+          if _p: dbltap(_p, 0.10); time.sleep(1.5)
+          _p = find(dump(), 'شدة')
+          if _p: dbltap(_p, 0.10); time.sleep(1.5)
+          print('H_LETTER_PLUS_SHADDA', repr(edit_text(dump())), flush=True)
+          _p = find(dump(), 'مسافة')
+          if _p: dbltap(_p, 0.10); time.sleep(1.5)
+          print('H_AFTER_SPACE', repr(edit_text(dump())), flush=True)
+          clearfield()
+          print('H_AFTER_CLEAR', repr(edit_text(dump())), flush=True)
+          print('H_PREFS_END', sh('shell', 'run-as', 'eg.afefe.keyboard', 'cat', 'shared_prefs/kb.xml').replace('\n', ' ')[:300], flush=True)
+
           # ---------- PART F: password field refuses dictation ----------
           sh('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', '')
           sh('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '0')
@@ -2460,7 +2516,7 @@ jobs:
           set -x
           adb wait-for-device
           adb shell settings put secure show_ime_with_hard_keyboard 1
-          adb install -r keyboard/keyboard-2.6.apk
+          adb install -r keyboard/keyboard-2.7.apk
           adb shell pm list packages | grep eg.afefe.keyboard
           adb shell pm grant eg.afefe.keyboard android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard android.permission.READ_MEDIA_IMAGES
@@ -2475,7 +2531,7 @@ jobs:
           adb shell ime set eg.afefe.keyboard/.KeyboardService
           adb shell ime list -s
           sleep 8
-          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.7.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^9' && break; sleep 10; done
+          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.8.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^10' && break; sleep 10; done
           ls -l /tmp/chk.apk || true
           python3 emukb28.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|eg.afefe.keyboard|KB:" | tail -80
