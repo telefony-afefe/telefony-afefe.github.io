@@ -1,4 +1,4 @@
-name: build-keyboard-217
+name: build-keyboard-218
 on:
   push:
     paths:
@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard2'
                   minSdk 26
                   targetSdk 34
-                  versionCode 19
-                  versionName '2.17'
+                  versionCode 20
+                  versionName '2.18'
               }
               signingConfigs {
                   release {
@@ -480,6 +480,7 @@ jobs:
                   prefs.listen(prefListener);
                   sounds = new Sounds(this);
                   arabic = prefs.arabic();
+                  warmTashkeel();
                   acc = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
                   cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                   if (cm != null) {
@@ -548,6 +549,34 @@ jobs:
 
               void announce(String s) {
                   if (root != null) root.announceForAccessibility(s);
+              }
+
+              // ---------- offline diacritizer (only used when التشكيل is on) ----------
+              TashkeelCore tashCore = null;
+              boolean tashTried = false;
+
+              synchronized TashkeelCore tashkeelCore() {
+                  if (tashTried) return tashCore;
+                  tashTried = true;
+                  try {
+                      tashCore = TashkeelCore.load(getAssets().open("kbtash.bin"), getAssets().open("lex.txt"));
+                      Log.i("KB", "tashkeel: model ready lex=" + tashCore.lexiconSize());
+                  } catch (Throwable e) {
+                      tashCore = null;
+                      Log.i("KB", "tashkeel: model load failed " + e);
+                  }
+                  return tashCore;
+              }
+
+              void warmTashkeel() {
+                  if (!prefs.tashkeel()) return;
+                  new Thread(new Runnable() { public void run() { tashkeelCore(); } }).start();
+              }
+
+              String tashkeelText(String s) {
+                  TashkeelCore c = tashkeelCore();
+                  if (c == null) return s;
+                  try { return c.apply(s); } catch (Throwable e) { Log.i("KB", "tashkeel: apply failed " + e); return s; }
               }
 
               void feedback(View v) {
@@ -725,8 +754,15 @@ jobs:
                               String t = (r != null && r.size() > 0) ? r.get(0) : null;
                               Log.i("KB", "voice: results=" + t);
                               if (t == null || t.trim().length() == 0) { announce("مسمعتش كلام"); return; }
-                              insertText(t.trim() + " ");
-                              announce("اتكتب: " + t.trim());
+                              String said = t.trim();
+                              String out = said;
+                              if (arabic && prefs.tashkeel()) {
+                                  long tq = android.os.SystemClock.uptimeMillis();
+                                  out = tashkeelText(said);
+                                  Log.i("KB", "voice: tashkeel ms=" + (android.os.SystemClock.uptimeMillis() - tq) + " in=" + said.length() + " out=" + out.length() + " text=" + out);
+                              }
+                              insertText(out + " ");
+                              announce("اتكتب: " + out);
                           }
                           public void onError(int e) {
                                               listening = false;
@@ -1528,7 +1564,7 @@ jobs:
                           try { remote = Integer.parseInt(parts[0].trim()); } catch (Exception e) { }
                           int mine = myVersion();
                           Log.i("KB", "update remote=" + remote + " mine=" + mine);
-                          if (remote <= mine) { say("مفيش تحديث، عندك أحدث نسخة"); return; }
+                          if (remote <= mine) { say("مفيش تحديث، عندك النسخة " + versionName() + " وهي أحدث نسخة"); return; }
                           String ver = parts.length > 1 ? parts[1].trim() : "";
                           say("فيه نسخة أحدث" + (ver.length() > 0 ? " " + ver : "") + "، بجيبها دلوقتي");
                           startDownload(ver.length() > 0 ? ver : "latest");
@@ -1599,12 +1635,36 @@ jobs:
               @Override
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
-                  setTitle("لوحة مفاتيح عفيفي");
+                  setTitle("لوحة مفاتيح عفيفي إصدار " + versionName());
                   prefs = new Prefs(this);
                   if (getIntent() != null && getIntent().hasExtra("setflip")) prefs.setMirror(!getIntent().getBooleanExtra("setflip", false));
                   if (getIntent() != null && getIntent().hasExtra("settap")) prefs.setTapDouble(getIntent().getBooleanExtra("settap", false));
+                  if (getIntent() != null && getIntent().hasExtra("settash")) prefs.setTashkeel(getIntent().getBooleanExtra("settash", false));
                   sounds = new Sounds(this);
                   build();
+                  if (getIntent() != null && getIntent().hasExtra("tashtest")) runTashTest(getIntent().getStringExtra("tashtest"));
+              }
+
+              void runTashTest(final String s) {
+                  new Thread(new Runnable() { public void run() {
+                      String out;
+                      long t0 = android.os.SystemClock.uptimeMillis();
+                      try {
+                          TashkeelCore c = TashkeelCore.load(getAssets().open("kbtash.bin"), getAssets().open("lex.txt"));
+                          long t1 = android.os.SystemClock.uptimeMillis();
+                          out = prefs.tashkeel() ? c.apply(s) : s;
+                          Log.i("KB", "TASHTEST load=" + (t1 - t0) + "ms lex=" + c.lexiconSize() + " run=" + (android.os.SystemClock.uptimeMillis() - t1) + "ms pref=" + prefs.tashkeel() + " in=" + s.length());
+                      } catch (Throwable e) {
+                          out = "FAIL " + e;
+                          Log.i("KB", "TASHTEST fail " + e);
+                      }
+                      final String o = out;
+                      Log.i("KB", "TASHTEST in=" + s);
+                      Log.i("KB", "TASHTEST out=" + o);
+                      runOnUiThread(new Runnable() { public void run() {
+                          if (status != null) { status.setText(o); status.announceForAccessibility(o); }
+                      }});
+                  }}).start();
               }
 
               @Override
@@ -1658,7 +1718,9 @@ jobs:
                   TextView h = text("لوحة مفاتيح عفيفي", 28, true);
                   h.setAccessibilityHeading(true);
                   col.addView(h);
-                  col.addView(text("الإصدار " + versionName(), 20, false));
+                  TextView vline = text("إصدار التطبيق " + versionName(), 20, false);
+                  vline.setContentDescription("إصدار التطبيق " + versionName());
+                  col.addView(vline);
 
                           boolean micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
                           boolean recOk = false;
@@ -1793,7 +1855,7 @@ jobs:
 
                   boolean inst = canInstall();
                   col.addView(btn("تحديث لوحة المفاتيح: يدور على نسخة أحدث",
-                          "تحديث، يدور على نسخة أحدث من لوحة المفاتيح وينزلها ويثبتها", new View.OnClickListener() {
+                          "تحديث، يدور على نسخة أحدث من لوحة المفاتيح وينزلها ويثبتها. النسخة اللي عندك " + versionName(), new View.OnClickListener() {
                       public void onClick(View v) { checkUpdate(); }
                   }));
                   col.addView(btn("السماح بتثبيت التحديثات: " + (inst ? "مسموح" : "لسه مش مسموح"),
@@ -2085,8 +2147,433 @@ jobs:
           open('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png','wb').write(png(192,192,px))
           open('app/src/main/res/mipmap-xhdpi/ic_launcher.png','wb').write(png(192,192,px))
           EOF_X
+          cat > app/src/main/java/eg/afefe/keyboard/TashkeelCore.java <<'EOF_T'
+          package eg.afefe.keyboard2;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.IOException;
+          import java.io.InputStream;
+          import java.nio.charset.Charset;
+          import java.text.Normalizer;
+          import java.util.HashMap;
+          import java.util.regex.Matcher;
+          import java.util.regex.Pattern;
+
+          /**
+           * Offline Arabic diacritizer: rawi-v3 int8 BiLSTM (Apache-2.0, TigreGotico/rawi-v3)
+           * run as a plain forward pass, plus a curated word list that overrides the model.
+           * Pure Java, no dependencies, no network. Any failure returns the input unchanged.
+           */
+          public final class TashkeelCore {
+
+              private static final Charset UTF8 = Charset.forName("UTF-8");
+              private static final String HARAKAT = "\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0655\u0670";
+              private static final String CASE_END = "\u064B\u064C\u064D\u064E\u064F\u0650";
+              private static final Pattern WORD = Pattern.compile("[\u0621-\u064A\u064B-\u0652\u0670\u0640]+");
+
+              private int E;              // embedding width
+              private int H;              // hidden size
+              private int G;              // 4*H gates
+              private int V;              // value classes
+              private float[][] emb;      // [nEmb][E]
+              private byte[] l1w, l1r, l2w, l2r, pw, vw;
+              private float[] l1s, l1rs, l2s, l2rs;
+              private float[] l1b, l2b, pb, vb;
+              private float pws, vws;
+              private final HashMap<Integer, Integer> c2i = new HashMap<Integer, Integer>();
+              private String[] diac = new String[0];
+              private final HashMap<String, String> lex = new HashMap<String, String>();
+
+              // ---------------------------------------------------------------- loading
+
+              public static TashkeelCore load(InputStream model, InputStream lexicon) throws IOException {
+                  TashkeelCore t = new TashkeelCore();
+                  t.readModel(readAll(model));
+                  if (lexicon != null) t.readLexicon(new String(readAll(lexicon), UTF8));
+                  return t;
+              }
+
+              private static byte[] readAll(InputStream in) throws IOException {
+                  ByteArrayOutputStream bo = new ByteArrayOutputStream(1 << 21);
+                  byte[] buf = new byte[1 << 16];
+                  int n;
+                  while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                  in.close();
+                  return bo.toByteArray();
+              }
+
+              private static final class Cur {
+                  final byte[] b;
+                  int p = 0;
+                  Cur(byte[] b) { this.b = b; }
+                  int i() {
+                      int v = (b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | ((b[p + 2] & 0xff) << 16) | ((b[p + 3] & 0xff) << 24);
+                      p += 4;
+                      return v;
+                  }
+                  float f() {
+                      return Float.intBitsToFloat(i());
+                  }
+                  String name(int len) {
+                      String s = new String(b, p, len, UTF8);
+                      p += len;
+                      return s;
+                  }
+                  byte[] take(int len) {
+                      byte[] r = new byte[len];
+                      System.arraycopy(b, p, r, 0, len);
+                      p += len;
+                      return r;
+                  }
+              }
+
+              private void readModel(byte[] data) {
+                  Cur c = new Cur(data);
+                  if (c.b.length < 4 || c.b[0] != 'K' || c.b[1] != 'B' || c.b[2] != 'T' || c.b[3] != '1')
+                      throw new IllegalStateException("bad model magic");
+                  c.p = 4;
+                  int n = c.i();
+                  for (int k = 0; k < n; k++) {
+                      String nm = c.name(c.i());
+                      int nd = c.i();
+                      int[] dims = new int[nd];
+                      for (int d = 0; d < nd; d++) dims[d] = c.i();
+                      int dt = c.i();
+                      int scn = c.i();
+                      float[] sc = new float[scn];
+                      float[] zp = new float[scn];
+                      for (int s = 0; s < scn; s++) sc[s] = c.f();
+                      for (int s = 0; s < scn; s++) zp[s] = c.f();
+                      int cnt = c.i();
+                      if (dt == 1) {                                  // float32 tensor
+                          float[] v = new float[cnt];
+                          for (int i = 0; i < cnt; i++) v[i] = c.f();
+                          if ("l1b".equals(nm)) l1b = v;
+                          else if ("l2b".equals(nm)) l2b = v;
+                          else if ("pb".equals(nm)) pb = v;
+                          else if ("vb".equals(nm)) vb = v;
+                      } else {                                        // int8 / uint8 quantized
+                          byte[] q = c.take(cnt);
+                          if ("emb".equals(nm)) {
+                              int rows = dims[0], cols = dims[1];
+                              E = cols;
+                              emb = new float[rows][cols];
+                              float s = sc[0], z = zp[0];
+                              for (int r = 0; r < rows; r++)
+                                  for (int j = 0; j < cols; j++) {
+                                      int u = q[r * cols + j] & 0xff;
+                                      emb[r][j] = (u - z) * s;
+                                  }
+                          } else if ("l1w".equals(nm)) { l1w = q; l1s = sc; }
+                          else if ("l1r".equals(nm)) { l1r = q; l1rs = sc; }
+                          else if ("l2w".equals(nm)) { l2w = q; l2s = sc; }
+                          else if ("l2r".equals(nm)) { l2r = q; l2rs = sc; }
+                          else if ("pw".equals(nm)) { pw = q; pws = sc[0]; }
+                          else if ("vw".equals(nm)) { vw = q; vws = sc[0]; V = dims[1]; }
+                      }
+                  }
+                  int nc = c.i();
+                  for (int k = 0; k < nc; k++) {
+                      int cp = c.i();
+                      int idx = c.i();
+                      c2i.put(Integer.valueOf(cp), Integer.valueOf(idx));
+                  }
+                  int nd = c.i();
+                  diac = new String[nd];
+                  for (int k = 0; k < nd; k++) {
+                      c.i();                                          // index (in order)
+                      int len = c.i();
+                      StringBuilder sb = new StringBuilder();
+                      for (int j = 0; j < len; j++) sb.appendCodePoint(c.i());
+                      diac[k] = sb.toString();
+                  }
+                  H = (int) Math.round(Math.sqrt(l1r.length / 8.0));   // 2*H*4H
+                  G = 4 * H;
+                  if (emb == null || l1w == null || l2w == null || pw == null || vw == null)
+                      throw new IllegalStateException("model incomplete");
+              }
+
+              private void readLexicon(String txt) {
+                  String[] lines = txt.split("\n");
+                  for (String raw : lines) {
+                      String line = raw.trim();
+                      if (line.length() == 0 || line.charAt(0) == '#') continue;
+                      int sp = line.indexOf('\t');
+                      if (sp <= 0) sp = line.indexOf(' ');
+                      if (sp <= 0) continue;
+                      String k = normKey(strip(line.substring(0, sp)));
+                      String v = line.substring(sp + 1).trim();
+                      if (k.length() > 0 && v.length() > 0) lex.put(k, v);
+                  }
+              }
+
+              public int lexiconSize() { return lex.size(); }
+
+              // ------------------------------------------------------------- text side
+
+              static String strip(String s) {
+                  StringBuilder sb = new StringBuilder(s.length());
+                  for (int i = 0; i < s.length(); i++) {
+                      char c = s.charAt(i);
+                      if (HARAKAT.indexOf(c) < 0) sb.append(c);
+                  }
+                  return sb.toString();
+              }
+
+              static String normKey(String k) {
+                  StringBuilder sb = new StringBuilder(k.length());
+                  for (int i = 0; i < k.length(); i++) {
+                      char c = k.charAt(i);
+                      switch (c) {
+                          case '\u0623': case '\u0625': case '\u0622': case '\u0671': c = '\u0627'; break;
+                          case '\u0626': case '\u0649': c = '\u064A'; break;
+                          case '\u0624': c = '\u0648'; break;
+                          default: break;
+                      }
+                      sb.append(c);
+                  }
+                  return sb.toString();
+              }
+
+              static String dropCaseEnding(String word) {
+                  if (strip(word).length() < 2) return word;
+                  int i = word.length() - 1;
+                  StringBuilder marks = new StringBuilder();
+                  while (i >= 0 && HARAKAT.indexOf(word.charAt(i)) >= 0) {
+                      marks.append(word.charAt(i));
+                      i--;
+                  }
+                  if (marks.length() == 0) return word;
+                  marks.reverse();
+                  if (CASE_END.indexOf(marks.charAt(marks.length() - 1)) >= 0)
+                      marks.setLength(marks.length() - 1);
+                  return word.substring(0, i + 1) + marks.toString();
+              }
+
+              // ------------------------------------------------------------- inference
+
+              private float[] runDir(float[][] x, int dir, byte[] w, byte[] r, float ws, float rs, float[] b) {
+                  int T = x.length;
+                  int in = x.length > 0 ? x[0].length : 0;
+                  float[] out = new float[T * H];
+                  float[] h = new float[H];
+                  float[] cc = new float[H];
+                  float[] gw = new float[G];
+                  float[] gr = new float[G];
+                  float[] g = new float[G];
+                  int wOff = dir * in * G;
+                  int rOff = dir * H * G;
+                  int bOff = dir * 8 * H;
+                  for (int step = 0; step < T; step++) {
+                      int t = dir == 0 ? step : T - 1 - step;
+                      java.util.Arrays.fill(gw, 0f);
+                      java.util.Arrays.fill(gr, 0f);
+                      float[] xt = x[t];
+                      for (int i = 0; i < in; i++) {
+                          float xi = xt[i];
+                          if (xi == 0f) continue;
+                          int base = wOff + i * G;
+                          for (int j = 0; j < G; j++) gw[j] += xi * w[base + j];
+                      }
+                      for (int k = 0; k < H; k++) {
+                          float hk = h[k];
+                          if (hk == 0f) continue;
+                          int base = rOff + k * G;
+                          for (int j = 0; j < G; j++) gr[j] += hk * r[base + j];
+                      }
+                      for (int j = 0; j < G; j++) g[j] = gw[j] * ws + gr[j] * rs + b[bOff + j];
+                      for (int k = 0; k < H; k++) {
+                          float gi = sig(g[k]);
+                          float go = sig(g[H + k]);
+                          float gf = sig(g[2 * H + k]);
+                          float gc = tanh(g[3 * H + k]);
+                          cc[k] = gf * cc[k] + gi * gc;
+                          h[k] = go * tanh(cc[k]);
+                      }
+                      System.arraycopy(h, 0, out, t * H, H);
+                  }
+                  return out;
+              }
+
+              private static float sig(float v) {
+                  return (float) (1.0 / (1.0 + Math.exp(-v)));
+              }
+
+              private static float tanh(float v) {
+                  return (float) Math.tanh(v);
+              }
+
+              /** Returns {presenceLogit, bestClass}. */
+              private float[] heads(float[] h2) {
+                  float p = 0f;
+                  for (int k = 0; k < H * 2; k++) p += h2[k] * pw[k];
+                  p = p * pws + pb[0];
+                  int best = 0;
+                  float bestV = -Float.MAX_VALUE;
+                  for (int c = 0; c < V; c++) {
+                      float s = 0f;
+                      for (int k = 0; k < H * 2; k++) s += h2[k] * vw[k * V + c];
+                      s = s * vws + vb[c];
+                      if (s > bestV) { bestV = s; best = c; }
+                  }
+                  return new float[]{p, best};
+              }
+
+              private String rawDiacritize(String text) {
+                  String nfd = Normalizer.normalize(text, Normalizer.Form.NFD);
+                  StringBuilder kept = new StringBuilder(nfd.length());
+                  int[] cps = new int[nfd.length()];
+                  int T = 0;
+                  for (int i = 0; i < nfd.length(); ) {
+                      int cp = nfd.codePointAt(i);
+                      i += Character.charCount(cp);
+                      if (Character.getType(cp) == Character.OTHER_SYMBOL) continue;
+                      kept.appendCodePoint(cp);
+                      cps[T++] = cp;
+                  }
+                  if (T == 0) return text;
+                  float[][] x = new float[T][];
+                  int unkId = 1;                                      // <UNK>
+                  for (int i = 0; i < T; i++) {
+                      Integer id = c2i.get(Integer.valueOf(cps[i]));
+                      int idx = id != null ? id.intValue() : unkId;
+                      if (idx < 0 || idx >= emb.length) idx = unkId;
+                      x[i] = emb[idx];
+                  }
+                  float[] y1f = runDir(x, 0, l1w, l1r, l1s[0], l1rs[0], l1b);
+                  float[] y1b = runDir(x, 1, l1w, l1r, l1s[1], l1rs[1], l1b);
+                  float[][] x2 = new float[T][H * 2];
+                  for (int t = 0; t < T; t++) {
+                      System.arraycopy(y1f, t * H, x2[t], 0, H);
+                      System.arraycopy(y1b, t * H, x2[t], H, H);
+                  }
+                  float[] y2f = runDir(x2, 0, l2w, l2r, l2s[0], l2rs[0], l2b);
+                  float[] y2b = runDir(x2, 1, l2w, l2r, l2s[1], l2rs[1], l2b);
+                  StringBuilder out = new StringBuilder(nfd.length() + 32);
+                  float[] h2 = new float[H * 2];
+                  for (int t = 0; t < T; t++) {
+                      out.appendCodePoint(cps[t]);
+                      System.arraycopy(y2f, t * H, h2, 0, H);
+                      System.arraycopy(y2b, t * H, h2, H, H);
+                      float[] r = heads(h2);
+                      if (r[0] > 0f) {
+                          int k = (int) r[1];
+                          if (k > 0 && k < diac.length && diac[k] != null) out.append(diac[k]);
+                      }
+                  }
+                  return Normalizer.normalize(out.toString(), Normalizer.Form.NFC);
+              }
+
+              /** Vowelled text, or the input unchanged on any failure. */
+              public String apply(String text) {
+                  if (text == null || text.length() == 0) return text;
+                  try {
+                      String full = rawDiacritize(text);
+                      StringBuilder out = new StringBuilder(full.length() + 16);
+                      Matcher m = WORD.matcher(full);
+                      int last = 0;
+                      while (m.find()) {
+                          out.append(full, last, m.start());
+                          String w = m.group();
+                          String rep = lex.get(normKey(strip(w)));
+                          if (rep != null) w = rep;
+                          out.append(dropCaseEnding(w));
+                          last = m.end();
+                      }
+                      out.append(full, last, full.length());
+                      return out.toString();
+                  } catch (Throwable t) {
+                      return text;
+                  }
+              }
+          }
+          EOF_T
           python3 /tmp/mkicon.py
           ls -l app/src/main/res/mipmap-xxxhdpi
+      - name: diacritizer model
+        run: |
+          cat > /tmp/mkbin.py <<'EOF_M'
+          import json
+          import struct
+          import sys
+
+          import numpy as np
+          import onnx
+          from onnx import numpy_helper
+
+          SRC, VOCAB, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+          m = onnx.load(SRC)
+          init = {i.name: numpy_helper.to_array(i) for i in m.graph.initializer}
+
+          TENSORS = [
+              ("emb", "embedding.weight_quantized", "embedding.weight_scale", "embedding.weight_zero_point"),
+              ("l1w", "onnx::LSTM_360_quantized", "onnx::LSTM_360_scale", "onnx::LSTM_360_zero_point"),
+              ("l1r", "onnx::LSTM_361_quantized", "onnx::LSTM_361_scale", "onnx::LSTM_361_zero_point"),
+              ("l1b", "onnx::LSTM_359", None, None),
+              ("l2w", "onnx::LSTM_403_quantized", "onnx::LSTM_403_scale", "onnx::LSTM_403_zero_point"),
+              ("l2r", "onnx::LSTM_404_quantized", "onnx::LSTM_404_scale", "onnx::LSTM_404_zero_point"),
+              ("l2b", "onnx::LSTM_402", None, None),
+              ("pw", "onnx::MatMul_405_quantized", "onnx::MatMul_405_scale", "onnx::MatMul_405_zero_point"),
+              ("pb", "presence_head.bias", None, None),
+              ("vw", "onnx::MatMul_406_quantized", "onnx::MatMul_406_scale", "onnx::MatMul_406_zero_point"),
+              ("vb", "value_head.bias", None, None),
+          ]
+
+          out = bytearray()
+          out += b"KBT1"
+          out += struct.pack("<i", len(TENSORS))
+          for name, q, s, z in TENSORS:
+              data = init[q]
+              dims = list(data.shape)
+              out += struct.pack("<i", len(name)) + name.encode()
+              out += struct.pack("<i", len(dims))
+              for d in dims:
+                  out += struct.pack("<i", d)
+              if s is None:
+                  arr = np.asarray(data, dtype=np.float32)
+                  out += struct.pack("<i", 1)
+                  out += struct.pack("<i", 0)
+                  out += struct.pack("<i", arr.size) + arr.tobytes()
+                  print(name, "float", dims, flush=True)
+              else:
+                  arr = np.asarray(data)
+                  sc = np.asarray(init[s], dtype=np.float32)
+                  zp = np.asarray(init[z], dtype=np.float32)
+                  out += struct.pack("<i", 0 if arr.dtype == np.int8 else 2)
+                  out += struct.pack("<i", sc.size) + sc.tobytes() + zp.tobytes()
+                  out += struct.pack("<i", arr.size) + arr.tobytes()
+                  print(name, str(arr.dtype), dims, "scale", float(sc.reshape(-1)[0]), flush=True)
+
+          V = json.load(open(VOCAB))
+          c2i, d2i = V["char_to_idx"], V["diac_to_idx"]
+          pairs = [(k, i) for k, i in c2i.items() if len(k) == 1]
+          out += struct.pack("<i", len(pairs))
+          for k, i in pairs:
+              out += struct.pack("<ii", ord(k), i)
+          di = [None] * len(d2i)
+          for k, i in d2i.items():
+              di[i] = k
+          out += struct.pack("<i", len(di))
+          for i, k in enumerate(di):
+              cps = [ord(c) for c in (k or "")]
+              out += struct.pack("<i", i)
+              out += struct.pack("<i", len(cps))
+              for cp in cps:
+                  out += struct.pack("<i", cp)
+          print("vocab", len(pairs), "diacs", len(di), flush=True)
+
+          open(OUT, "wb").write(out)
+          print("wrote", OUT, len(out), "bytes", flush=True)
+          EOF_M
+          python3 -m pip install --quiet onnx numpy
+          curl -sSL -o /tmp/rawi_v3.int8.onnx "https://huggingface.co/TigreGotico/rawi-v3/resolve/main/rawi_v3.int8.onnx"
+          curl -sSL -o /tmp/rawi_v3.vocab.json "https://huggingface.co/TigreGotico/rawi-v3/resolve/main/rawi_v3.vocab.json"
+          sha256sum /tmp/rawi_v3.int8.onnx /tmp/rawi_v3.vocab.json
+          mkdir -p app/src/main/assets
+          python3 /tmp/mkbin.py /tmp/rawi_v3.int8.onnx /tmp/rawi_v3.vocab.json app/src/main/assets/kbtash.bin
+          cp keyboard/tashkeel-lex.txt app/src/main/assets/lex.txt
+          wc -l app/src/main/assets/lex.txt
+          ls -l app/src/main/assets
       - name: build
         env:
           KS_B64: ${{ secrets.KS_B64 }}
@@ -2105,7 +2592,7 @@ jobs:
             (gradle assembleDebug --no-daemon > build-a.log 2>&1; echo EXIT=$? >> build-a.log) || true
             tail -3 build-a.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testA.apk
-            sed -i "s/versionCode 19/versionCode 20/; s/versionName '2.17'/versionName '2.18'/" app/build.gradle
+            sed -i "s/versionCode 20/versionCode 21/; s/versionName '2.18'/versionName '2.19'/" app/build.gradle
             (gradle assembleDebug --no-daemon > build-b.log 2>&1; echo EXIT=$? >> build-b.log) || true
             tail -3 build-b.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testB.apk
@@ -2148,24 +2635,24 @@ jobs:
           EOF_P
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
-            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.17.apk
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.18.apk
             BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.17.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.17.apk; ls -l keyboard/keyboard-2.17.apk; sha256sum keyboard/keyboard-2.17.apk) > keyboard/build-info-2.17.txt 2>&1 || true
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.18.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.18.apk; ls -l keyboard/keyboard-2.18.apk; sha256sum keyboard/keyboard-2.18.apk) > keyboard/build-info-2.18.txt 2>&1 || true
           fi
-          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.17.txt | head -1 | cut -d"'" -f2)
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.18.txt | head -1 | cut -d"'" -f2)
                     sed -i -E "s#href=\"keyboard[^\"]*[.]apk\"#href=\"keyboard-$VN.apk\"#" keyboard/index.html
                     grep -o 'href="keyboard[^"]*"' keyboard/index.html
                     if [ -f /tmp/testA.apk ] && [ -f /tmp/testB.apk ]; then
             mkdir -p keyboard/updtest
             cp /tmp/testA.apk keyboard/updtest/keyboard-testA.apk
-            cp /tmp/testB.apk keyboard/updtest/keyboard-2.18.apk
-            echo "20 2.18" > keyboard/updtest/version.txt
+            cp /tmp/testB.apk keyboard/updtest/keyboard-2.19.apk
+            echo "21 2.19" > keyboard/updtest/version.txt
           fi
           git add keyboard
           git commit -m "Publish keyboard apk and build log" || echo nothing
           git pull --rebase
           git push
-          test -f keyboard/keyboard-2.17.apk
+          test -f keyboard/keyboard-2.18.apk
   emulator:
     needs: build
     runs-on: ubuntu-latest
@@ -2341,7 +2828,8 @@ jobs:
           # ---------- PART B: sound picker ----------
           sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
           r = open_settings()
-          print('SET_VERSION_LINE', find(r, 'الإصدار'), flush=True)
+          print('SET_VERSION_LINE', find(r, 'إصدار التطبيق'), flush=True)
+          print('SET_VERSION_TEXTS', [t for d, t, c, x1, y1, x2, y2 in nodes(r) if t and ('إصدار' in t or '2.18' in t)], flush=True)
           names = ['بدون صوت', 'قطرة ماء', 'نقرة خشب', 'نقرة ناعمة', 'نقرة ميكانيكية', 'نغمة هادية', 'صوت النظام']
           present = []
           for n in names:
@@ -2653,19 +3141,34 @@ jobs:
           print('I_READBACK_KEY', _a, flush=True)
           if _a: dbltap(_a, 0.10); time.sleep(2.0)
           print('I_READBACK_LOG', kblog('readback')[-2:], flush=True)
-          # ---------- PART I2: tashkeel key on the keyboard ----------
+          # ---------- PART I2: tashkeel key on the keyboard (single tap: it is a toggle) ----------
           try:
-              print('TSH_BEFORE', find(dump(), 'فتحة') is not None, flush=True)
+              _row0 = find(dump(), 'فتحة') is not None
+              print('TSH_BEFORE_ROW', _row0, flush=True)
               _tb = find(dump(), 'تشكيل')
               print('TSH_KEY', _tb, flush=True)
-              if _tb: dbltap(_tb, 0.10); time.sleep(2.5)
-              print('TSH_KEY_AFTER', find(dump(), 'تشكيل'), flush=True)
-              print('TSH_OFF', find(dump(), 'فتحة') is not None, flush=True)
+              if _tb: tapxy(_tb, 2.5)
+              _row1 = find(dump(), 'فتحة') is not None
+              print('TSH_AFTER_ROW', _row1, flush=True)
+              print('TSH_TOGGLED', _row0 != _row1, flush=True)
+              print('TSH_KEY_STILL_THERE', find(dump(), 'تشكيل'), flush=True)
+              print('TSH_PREF', sh('shell', 'run-as', 'eg.afefe.keyboard2', 'cat', 'shared_prefs/kb.xml').replace('\n', ' ')[:300], flush=True)
               _tb = find(dump(), 'تشكيل')
-              if _tb: dbltap(_tb, 0.10); time.sleep(2.5)
-              print('TSH_ON_AGAIN', find(dump(), 'فتحة') is not None, flush=True)
+              if _tb: tapxy(_tb, 2.5)
+              print('TSH_BACK_ROW', find(dump(), 'فتحة') is not None, flush=True)
           except Exception as _e:
               print('TSH_ERROR', repr(_e), flush=True)
+
+          # ---------- PART I2b: diacritizer runs on the device with the shipped assets ----------
+          TASH_SENTS = ['ازيك يا صاحبي، عامل ايه؟', 'ممكن تبعتلي الرابط تاني من فضلك؟', 'خلاص، هكلمك بعد ما اخلص.']
+          for _on in (True, False):
+              for _s in TASH_SENTS:
+                  sh('logcat', '-c')
+                  sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard2/.SettingsActivity',
+                     '--es', 'tashtest', '"' + _s + '"', '--ez', 'settash', 'true' if _on else 'false')
+                  time.sleep(6)
+                  print('TASH_ON' if _on else 'TASH_OFF', _s, flush=True)
+                  print('TASH_LOG', [l.strip() for l in sh('logcat', '-d').split('\n') if 'TASHTEST' in l][-3:], flush=True)
 
           _b = find(dump(), 'بياناتي')
           print('I_SNIPPETS_KEY', _b, flush=True)
@@ -2712,7 +3215,7 @@ jobs:
           # ---------- PART G0: the real update path, 2.6 -> 2.7 through the live feed ----------
           def vcode0():
               return [l.strip() for l in sh('shell', 'dumpsys', 'package', 'eg.afefe.keyboard2').split('\n') if 'versionCode' in l][:1]
-          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.17.apk').strip(), flush=True)
+          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.18.apk').strip(), flush=True)
           sh('shell', 'appops', 'set', 'eg.afefe.keyboard2', 'REQUEST_INSTALL_PACKAGES', 'allow')
           print('G0_VC_BEFORE', vcode0(), flush=True)
           sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard2/.SettingsActivity')
@@ -2781,7 +3284,7 @@ jobs:
           set -x
           adb wait-for-device
           adb shell settings put secure show_ime_with_hard_keyboard 1
-          adb install -r keyboard/keyboard-2.17.apk
+          adb install -r keyboard/keyboard-2.18.apk
           adb shell pm list packages | grep eg.afefe.keyboard2
           adb shell pm grant eg.afefe.keyboard2 android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard2 android.permission.READ_MEDIA_IMAGES
@@ -2845,8 +3348,8 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.17.txt | head -1 | tr -dc '0-9')
-          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.17.txt | head -1 | cut -d"'" -f2)
+          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.18.txt | head -1 | tr -dc '0-9')
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.18.txt | head -1 | cut -d"'" -f2)
           echo "feed version: [$VC] [$VN]"
           if [ -z "$VC" ] || [ -z "$VN" ]; then echo "no version parsed, feed left alone"; exit 0; fi
           printf '%s %s\n' "$VC" "$VN" > keyboard/version.txt
