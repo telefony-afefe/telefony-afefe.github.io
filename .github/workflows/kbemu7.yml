@@ -2299,7 +2299,7 @@ jobs:
                       String line = raw.trim();
                       if (line.length() == 0 || line.charAt(0) == '#') continue;
                       int sp = line.indexOf('\t');
-                      if (sp <= 0) sp = line.indexOf(' ');
+                      if (sp <= 0) sp = line.indexOf('|');
                       if (sp <= 0) continue;
                       String k = normKey(strip(line.substring(0, sp)));
                       String v = line.substring(sp + 1).trim();
@@ -2456,7 +2456,7 @@ jobs:
                       System.arraycopy(y2f, t * H, h2, 0, H);
                       System.arraycopy(y2b, t * H, h2, H, H);
                       float[] r = heads(h2);
-                      if (r[0] > 0f) {
+                      if (r[0] > 0.5f) {
                           int k = (int) r[1];
                           if (k > 0 && k < diac.length && diac[k] != null) out.append(diac[k]);
                       }
