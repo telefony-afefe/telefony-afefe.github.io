@@ -1,6 +1,6 @@
 + adb wait-for-device
 + adb shell settings put secure show_ime_with_hard_keyboard 1
-+ adb install -r keyboard/keyboard-2.16.apk
++ adb install -r keyboard/keyboard-2.17.apk
 Performing Streamed Install
 Success
 + adb shell pm list packages
@@ -10,7 +10,7 @@ package:eg.afefe.keyboard2
 + adb shell pm grant eg.afefe.keyboard2 android.permission.READ_MEDIA_IMAGES
 + cat
 + adb push /tmp/kbprefs.xml /data/local/tmp/kbprefs.xml
-/tmp/kbprefs.xml: 1 file pushed, 0 skipped. 3.7 MB/s (224 bytes in 0.000s)
+/tmp/kbprefs.xml: 1 file pushed, 0 skipped. 3.2 MB/s (224 bytes in 0.000s)
 + adb shell run-as eg.afefe.keyboard2 mkdir -p shared_prefs
 + adb shell run-as eg.afefe.keyboard2 cp /data/local/tmp/kbprefs.xml shared_prefs/kb.xml
 + adb shell am force-stop eg.afefe.keyboard2
@@ -64,8 +64,8 @@ Result: Bundle[{android.intent.extra.STREAM=null}]
 + grep -q eg.afefe.keyboard2
 + sleep 3
 + for i in $(seq 1 20)
-+ adb shell ime list -s
 + grep -q eg.afefe.keyboard2
++ adb shell ime list -s
 + sleep 3
 + for i in $(seq 1 20)
 + adb shell ime list -s
@@ -117,33 +117,33 @@ eg.afefe.keyboard2/.KeyboardService
 + sleep 8
 ++ seq 1 24
 + for i in $(seq 1 24)
-+ curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.17.apk -o /tmp/chk.apk
++ curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.18.apk -o /tmp/chk.apk
 + curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt
-+ grep -q '^19'
++ grep -q '^20'
 + break
 + ls -l /tmp/chk.apk
--rw-r--r-- 1 runner runner 57945 Dec 14 13:21 /tmp/chk.apk
+-rw-r--r-- 1 runner runner 57825 Dec 14 14:20 /tmp/chk.apk
 + python3 emukb28.py
-DBG_TYPING [(0, '1:21\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone signal full.'), (0, 'Battery charging, 100 percen'), (245, 'الإعدادات'), (245, 'الحافظة، آخر حاجات نسختها'), (245, 'المفضلة والكلمات الأكتر استخ'), (245, 'إدخال بالصوت، اضغط وتتكلم'), (245, 'اقرا اللي مكتوب، بيقرا آخر ح'), (245, 'بياناتي، الاسم ورقم الموبايل'), (245, 'تغيير اللغة إلى الإنجليزية، '), (293, '1'), (293, '2'), (293, '3'), (293, '4'), (293, '5'), (293, '6'), (293, '7'), (293, '8'), (293, '9'), (293, '0'), (336, 'فاصلة'), (336, 'علامة استفهام'), (336, 'علامة تعجب'), (336, 'نقطة'), (336, 'نقطتان'), (336, 'فاصلة منقوطة'), (336, 'قوس مفتوح'), (336, 'قوس مغلق'), (379, 'ضاد'), (379, 'صاد'), (379, 'ثاء'), (379, 'قاف'), (379, 'فاء'), (379, 'غين'), (379, 'عين'), (379, 'هاء'), (379, 'خاء'), (379, 'حاء')]
+DBG_TYPING [(0, '2:20\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone signal full.'), (0, 'Battery charging, 100 percen'), (245, 'التشكيل شغال، صف الحركات ظاه'), (245, 'الإعدادات'), (245, 'الحافظة، آخر حاجات نسختها'), (245, 'المفضلة والكلمات الأكتر استخ'), (245, 'إدخال بالصوت، اضغط وتتكلم'), (245, 'اقرا اللي مكتوب، بيقرا آخر ح'), (245, 'بياناتي، الاسم ورقم الموبايل'), (245, 'تغيير اللغة إلى الإنجليزية، '), (293, '1'), (293, '2'), (293, '3'), (293, '4'), (293, '5'), (293, '6'), (293, '7'), (293, '8'), (293, '9'), (293, '0'), (336, 'فاصلة'), (336, 'علامة استفهام'), (336, 'علامة تعجب'), (336, 'نقطة'), (336, 'نقطتان'), (336, 'فاصلة منقوطة'), (336, 'قوس مفتوح'), (336, 'قوس مغلق'), (379, 'ضاد'), (379, 'صاد'), (379, 'ثاء'), (379, 'قاف'), (379, 'فاء'), (379, 'غين'), (379, 'عين'), (379, 'هاء'), (379, 'خاء')]
 MODE_READY True
-TOPBAR_ALL [(8, 0, '1:21\u202fPM'), (40, 0, 'Android System notification: '), (248, 4, 'Wifi signal full.'), (263, 1, 'Phone signal full.'), (284, 0, 'Battery charging, 100 percent.'), (275, 245, 'الإعدادات'), (230, 245, 'الحافظة، آخر حاجات نسختها'), (185, 245, 'المفضلة والكلمات الأكتر استخدام'), (140, 245, 'إدخال بالصوت، اضغط وتتكلم'), (95, 245, 'اقرا اللي مكتوب، بيقرا آخر حاجة كتبتها'), (50, 245, 'بياناتي، الاسم ورقم الموبايل والإيميل'), (5, 245, 'تغيير اللغة إلى الإنجليزية، اضغط للتحويل'), (16, 176, 'خانة الاسم')]
+TOPBAR_ALL [(8, 0, '2:20\u202fPM'), (40, 0, 'Android System notification: '), (248, 4, 'Wifi signal full.'), (263, 1, 'Phone signal full.'), (284, 0, 'Battery charging, 100 percent.'), (280, 245, 'التشكيل شغال، صف الحركات ظاهر فوق زرار المسافة. اضغط مرتين للتحويل'), (241, 245, 'الإعدادات'), (202, 245, 'الحافظة، آخر حاجات نسختها'), (163, 245, 'المفضلة والكلمات الأكتر استخدام'), (124, 245, 'إدخال بالصوت، اضغط وتتكلم'), (85, 245, 'اقرا اللي مكتوب، بيقرا آخر حاجة كتبتها'), (45, 245, 'بياناتي، الاسم ورقم الموبايل والإيميل'), (5, 245, 'تغيير اللغة إلى الإنجليزية، اضغط للتحويل'), (16, 183, 'خانة الاسم')]
 TOPBAR_KEYS [(5, '1'), (36, '2'), (67, '3'), (98, '4'), (129, '5'), (160, '6'), (191, '7'), (223, '8'), (255, '9'), (287, '0')]
 TOPBAR_L2R []
-LAT_UP_TO_COMMIT_MS ['12-14 13:21:52.974  5642  5642 I KB      : keylat up->commit=12ms', '12-14 13:21:56.242  5642  5642 I KB      : keylat up->commit=41ms', '12-14 13:21:59.485  5642  5642 I KB      : keylat up->commit=6ms', '12-14 13:22:02.741  5642  5642 I KB      : keylat up->commit=6ms', '12-14 13:22:05.955  5642  5642 I KB      : keylat up->commit=5ms']
+LAT_UP_TO_COMMIT_MS ['12-14 14:20:48.180  5986  5986 I KB      : keylat up->commit=11ms', '12-14 14:20:51.454  5986  5986 I KB      : keylat up->commit=6ms', '12-14 14:20:54.725  5986  5986 I KB      : keylat up->commit=6ms', '12-14 14:20:58.092  5986  5986 I KB      : keylat up->commit=5ms', '12-14 14:21:01.360  5986  5986 I KB      : keylat up->commit=8ms']
 AFTER_5_TAPS 'Test Nameششششش'
 DELETE_KEY (29, 484, 'مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب')
 AFTER_ONE_TAP 'Test Nameشششش'
 AFTER_LONG_PRESS 'الاسم'
-CLEAR_LOG ['12-14 13:22:17.722  5642  5642 I KB      : clearAll removed=13']
+CLEAR_LOG ['12-14 14:21:13.680  5986  5986 I KB      : clearAll removed=13']
 REFILL 'ششش'
 AFTER_LONG_PRESS2 'الاسم'
 SET_VERSION_LINE None
 SOUNDS_HEADING False
 SOUNDS_HEADING_AFTER_SCROLL True
 SOUNDS_PRESENT []
-AFTER_PICK_WOOD (160, 624, 'نقرة خشب، مختار')
-AFTER_PICK_OFF (160, 489, 'بدون صوت، مختار')
-AFTER_PICK_DROP (160, 565, 'قطرة ماء، مختار')
+AFTER_PICK_WOOD (160, 628, 'نقرة خشب، مختار')
+AFTER_PICK_OFF (160, 496, 'بدون صوت، مختار')
+AFTER_PICK_DROP (160, 572, 'قطرة ماء، مختار')
 OLD_ANNOUNCED_DROP True
 NEWSOUND_PICK فقاعة SELECTED_ANNOUNCED True
 NEWSOUND_PICK تيك إلكتروني SELECTED_ANNOUNCED True
@@ -160,35 +160,35 @@ UPDATE_SAY []
 INSTALL_ALLOWED No operations.
 Default mode: default
 MIRROR_ON_ROW2 [('طاء', 5), ('كاف', 34), ('ميم', 63), ('نون', 92), ('تاء', 121), ('ألف', 150), ('لام', 179), ('باء', 207), ('ياء', 235), ('سين', 263), ('شين', 291)]
-DBG_SETTINGS_TOP [(0, '1:27\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone three bars.'), (0, 'Battery charging, 100 percen'), (38, 'لوحة مفاتيح عفيفي'), (80, 'خانة الإيميل'), (150, 'حفظ بياناتي، بيحفظ الاسم وال'), (220, 'طريقة الضغط على الحروف'), (271, 'طريقة الضغط على الحروف. الحا'), (341, 'ضغطة واحدة: لما TalkBack شغا'), (450, 'التفعيل'), (501, 'الخطوة الأولى، فتح قائمة لوح'), (577, 'الخطوة التانية، اختيار لوحة ')]
-MIRROR_SCROLLS 1
-MIRROR_BTN (160, 583, 'اعكس ترتيب الحروف مقفول، العربي من اليمين والإنجليزي من الشمال. اضغط للتغيير')
-MIRROR_LABEL_OFF (160, 583, 'اعكس ترتيب الحروف شغال، العربي من الشمال والإنجليزي من اليمين. اضغط للتغيير')
+DBG_SETTINGS_TOP [(0, '2:26\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone three bars.'), (0, 'Battery charging, 100 percen'), (38, 'لوحة مفاتيح عفيفي'), (80, 'الخطوة الأولى، فتح قائمة لوح'), (106, 'الخطوة التانية، اختيار لوحة '), (176, 'اكتب هنا للتجربة'), (240, 'الكتابة'), (291, 'اعكس ترتيب الحروف مقفول، الع'), (378, 'تنبيه زرار تكلم كلام. اضغط ل'), (454, 'السماح بالميكروفون مسموح. اض'), (530, 'السماح بالصور مسموح. لازم عش'), (606, 'تحديث، يدور على نسخة أحدث من')]
+MIRROR_SCROLLS 0
+MIRROR_BTN (160, 328, 'اعكس ترتيب الحروف مقفول، العربي من اليمين والإنجليزي من الشمال. اضغط للتغيير')
+MIRROR_LABEL_OFF (160, 328, 'اعكس ترتيب الحروف شغال، العربي من الشمال والإنجليزي من اليمين. اضغط للتغيير')
 MIRROR_OFF_ROW2 [('شين', 5), ('سين', 34), ('ياء', 63), ('باء', 92), ('لام', 121), ('ألف', 150), ('تاء', 179), ('نون', 207), ('ميم', 235), ('كاف', 263), ('طاء', 291)]
 REVERSED True SAME False
 MIRROR_LABEL_ON None
 MIRROR_ON2_ROW2 [('شين', 5), ('سين', 34), ('ياء', 63), ('باء', 92), ('لام', 121), ('ألف', 150), ('تاء', 179), ('نون', 207), ('ميم', 235), ('كاف', 263), ('طاء', 291)]
 BACK_TO_ON False
-LANG_KEY (25, 263, 'تغيير اللغة إلى الإنجليزية، اضغط للتحويل')
+LANG_KEY (23, 263, 'تغيير اللغة إلى الإنجليزية، اضغط للتحويل')
 ENG_ORDER_DEFAULT {'p': 18, 'q': 301, 'l': 20, 'a': 299} RTL/other
 ENG_ORDER_FLIPPED {'p': 18, 'q': 301, 'l': 20, 'a': 299} RTL/other
 ENG_ORDER_RESTORED {'q': 18, 'p': 301, 'a': 20, 'l': 299} LTR
-PREF_REBUILD_LOG ['12-14 13:27:45.702  5642  5642 I KB      : pref changed flip -> rebuild', '12-14 13:32:39.045  5642  5642 I KB      : pref changed flip -> rebuild']
+PREF_REBUILD_LOG ['12-14 14:26:37.587  5986  5986 I KB      : pref changed flip -> rebuild', '12-14 14:31:27.088  5986  5986 I KB      : pref changed flip -> rebuild']
 SHOT_ITEM (160, 366, 'حط آخر صورة سكرين شوت في الحافظة عشان تلصقها في أي رسالة')
-SHOT_LOG ['12-14 13:33:28.888  5642  5642 I KB      : shot clip uri=content://media/external/images/media/1000000017']
+SHOT_LOG ['12-14 14:32:13.541  5986  5986 I KB      : shot clip uri=content://media/external/images/media/1000000006']
 SHOT_TEXT_AFTER 'Test Name'
 TALKBACK_PKG ['package:com.google.android.marvin.talkbackoverlay', 'package:com.google.android.marvin.talkback']
 TB_DIALOG None
-A11Y_MARVIN ['Enabled services:{{com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService}}', '[com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox][com.google.android.as][com.google.android.youtube][com.google.android.apps.nexuslauncher][com.android.systemui][com.google.android.contacts][com.google.android.apps.nexuslauncher][com.google.android.marvin.talkback][com.google.android.apps.youtube.music][eg.afefe.keyboard2][com.google.android.inputmethod.latin][com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox]}]']
-A11Y_BOUND ['Bound services:{Service[label=TalkBack, feedbackType[FEEDBACK_SPOKEN, FEEDBACK_HAPTIC, FEEDBACK_AUDIBLE], capabilities=251, eventTypes=TYPES_ALL_MASK, notificationTimeout=0, requestA11yBtn=false]}', 'A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1639, taskId=-1, type=TYPE_SYSTEM, layer=2, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), focused=false, active=false, pictureInPicture=false, transitionTime=906106, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@5665478, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]', 'A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1634, taskId=-1, type=TYPE_INPUT_METHOD, layer=1, region=SkRegion((0,240,320,640)), bounds=Rect(0, 240 - 320, 640), focused=false, active=false, pictureInPicture=false, transitionTime=906106, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2011, layer=1, token=android.os.BinderProxy@6918ccc, region=SkRegion((0,240,320,640)), bounds=Rect(0, 240 - 320, 640), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 240.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]', 'A11yWindow[AccessibilityWindowInfo[title=لوحة مفاتيح عفيفي, displayId=0, id=1632, taskId=8, type=TYPE_APPLICATION, layer=0, region=SkRegion((0,0,320,640)), bounds=Rect(0, 0 - 320, 640), focused=true, active=true, pictureInPicture=false, transitionTime=906106, hasParent=false, isAnchored=false, hasChildren=false]]']
+A11Y_MARVIN ['Enabled services:{{com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService}}', '[eg.afefe.keyboard2][com.google.android.inputmethod.latin][com.google.android.apps.nexuslauncher][com.google.android.apps.nexuslauncher][com.google.android.apps.nexuslauncher][com.android.systemui][com.google.android.googlequicksearchbox][com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox][com.google.android.marvin.talkback][com.google.android.as]}]']
+A11Y_BOUND ['Bound services:{Service[label=TalkBack, feedbackType[FEEDBACK_SPOKEN, FEEDBACK_HAPTIC, FEEDBACK_AUDIBLE], capabilities=251, eventTypes=TYPES_ALL_MASK, notificationTimeout=0, requestA11yBtn=false]}', 'A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1524, taskId=-1, type=TYPE_SYSTEM, layer=2, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), focused=false, active=false, pictureInPicture=false, transitionTime=894377, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@8e764bd, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]', 'A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=1528, taskId=-1, type=TYPE_INPUT_METHOD, layer=1, region=SkRegion((0,240,320,640)), bounds=Rect(0, 240 - 320, 640), focused=false, active=false, pictureInPicture=false, transitionTime=894377, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2011, layer=1, token=android.os.BinderProxy@6a259cd, region=SkRegion((0,240,320,640)), bounds=Rect(0, 240 - 320, 640), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 240.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]', 'A11yWindow[AccessibilityWindowInfo[title=لوحة مفاتيح عفيفي, displayId=0, id=1526, taskId=8, type=TYPE_APPLICATION, layer=0, region=SkRegion((0,0,320,640)), bounds=Rect(0, 0 - 320, 640), focused=true, active=true, pictureInPicture=false, transitionTime=894377, hasParent=false, isAnchored=false, hasChildren=false]]']
 TOUCH_EXPL 1
 A11Y_ENABLED 1
-VOICE_KEY (160, 263, 'إدخال بالصوت، اضغط وتتكلم')
+VOICE_KEY (141, 263, 'إدخال بالصوت، اضغط وتتكلم')
 VOICE_KEY_NODES [('إدخال بالصوت، اضغط وتتكلم', 'تكلم', 'android.widget.Button')]
-TB_ATTEMPT 0 ['12-14 13:34:31.342  5642  5642 I KB      : voice: press->start 1600ms', '12-14 13:34:31.344  5642  5642 I KB      : voice: startListening', '12-14 13:34:31.452  5642  5642 I KB      : voice: ready', '12-14 13:34:32.318  5642  5642 I KB      : voice: speech']
-VOICE_LINES ['12-14 13:34:31.342  5642  5642 I KB      : voice: press->start 1600ms', '12-14 13:34:31.344  5642  5642 I KB      : voice: startListening', '12-14 13:34:31.452  5642  5642 I KB      : voice: ready', '12-14 13:34:32.318  5642  5642 I KB      : voice: speech']
-AUDIOFOCUS ['12-14 13:34:31.367 11272 11272 I ALT.AFClient: #audio# acquire audio focus for client(TNG_TRANSCRIPTION)', '12-14 13:34:31.368 11272 11272 I ALT.AFCSessionMgr: #audio# acquire audio focus for client(TNG_TRANSCRIPTION) session(token(1))', '12-14 13:34:31.395 11272 11459 I ALT.AudioEventsHolder: #audio# audio focus session(token(1)) acquire status(ACQUIRED)', '12-14 13:34:31.398 11272 11458 I AudioLibraryAudioContro: Audio focus acquiring status: ACQUIRED']
-SPEECH_LOG ['12-14 13:34:31.387  4292  4292 D AudioManager: dispatching onAudioFocusChange(-2) to android.media.AudioManager@e2e6897com.google.android.accessibility.utils.output.SpeechControllerImpl$5@96aba84', '12-14 13:34:31.441   521   949 I MediaFocusControl: abandonAudioFocus() from uid/pid 10138/4292 clientId=android.media.AudioManager@e2e6897com.google.android.accessibility.utils.output.SpeechControllerImpl$5@96aba84', '12-14 13:34:31.441   521   949 I MediaFocusControl: AudioFocus  removeFocusStackEntry(): removing entry for android.media.AudioManager@e2e6897com.google.android.accessibility.utils.output.SpeechControllerImpl$5@96aba84', '12-14 13:34:31.452   521  1948 I MediaFocusControl: abandonAudioFocus() from uid/pid 10138/4292 clientId=android.media.AudioManager@e2e6897com.google.android.accessibility.utils.output.SpeechControllerImpl$5@96aba84', '12-14 13:34:31.452  4292  4292 E talkback: SpeechControllerImpl: Completed speech while already completed!']
+TB_ATTEMPT 0 ['12-14 14:33:16.368  5986  5986 I KB      : voice: press->start 1601ms', '12-14 14:33:16.371  5986  5986 I KB      : voice: startListening', '12-14 14:33:16.498  5986  5986 I KB      : voice: ready', '12-14 14:33:17.625  5986  5986 I KB      : voice: speech']
+VOICE_LINES ['12-14 14:33:16.368  5986  5986 I KB      : voice: press->start 1601ms', '12-14 14:33:16.371  5986  5986 I KB      : voice: startListening', '12-14 14:33:16.498  5986  5986 I KB      : voice: ready', '12-14 14:33:17.625  5986  5986 I KB      : voice: speech']
+AUDIOFOCUS ['12-14 14:33:16.431 11420 11420 I ALT.AFClient: #audio# acquire audio focus for client(TNG_TRANSCRIPTION)', '12-14 14:33:16.432 11420 11420 I ALT.AFCSessionMgr: #audio# acquire audio focus for client(TNG_TRANSCRIPTION) session(token(1))', '12-14 14:33:16.458 11420 11570 I ALT.AudioEventsHolder: #audio# audio focus session(token(1)) acquire status(ACQUIRED)', '12-14 14:33:16.463 11420 11570 I AudioLibraryAudioContro: Audio focus acquiring status: ACQUIRED']
+SPEECH_LOG ['12-14 14:33:16.448  5882  5882 D AudioManager: dispatching onAudioFocusChange(-2) to android.media.AudioManager@12bef3fcom.google.android.accessibility.utils.output.SpeechControllerImpl$5@c54400c', '12-14 14:33:16.488   518  1962 I MediaFocusControl: abandonAudioFocus() from uid/pid 10138/5882 clientId=android.media.AudioManager@12bef3fcom.google.android.accessibility.utils.output.SpeechControllerImpl$5@c54400c', '12-14 14:33:16.488   518  1962 I MediaFocusControl: AudioFocus  removeFocusStackEntry(): removing entry for android.media.AudioManager@12bef3fcom.google.android.accessibility.utils.output.SpeechControllerImpl$5@c54400c', '12-14 14:33:16.508   518  1953 I MediaFocusControl: abandonAudioFocus() from uid/pid 10138/5882 clientId=android.media.AudioManager@12bef3fcom.google.android.accessibility.utils.output.SpeechControllerImpl$5@c54400c', '12-14 14:33:16.509  5882  5882 E talkback: SpeechControllerImpl: Completed speech while already completed!']
 ANNOUNCE_SEEN []
 TB_FIELD_TEXT 'Test Name'
 TB_IME_SHOWN 1
@@ -204,12 +204,12 @@ KB_ORDER_ROW 555 L2R 6 ['أرقام ورموز', 'الإيموجي', 'تغيير
 KB_ORDER_ROW 600 R2L 8 ['ألف بهمزة فوق', 'ألف بهمزة تحت', 'ألف مد', 'همزة على السطر', 'همزة على ياء', 'همزة على واو', 'ألف مقصورة', 'تاء مربوطة']
 KB_NONKEY_CLICKABLE [('android.widget.FrameLayout', ''), ('android.widget.LinearLayout', ''), ('android.widget.LinearLayout', ''), ('android.widget.LinearLayout', ''), ('android.widget.LinearLayout', ''), ('android.widget.LinearLayout', '')]
 E2_START_TEXT 'Test Nameش'
-E2_CASE SINGLE_one_touch RAW 'Test Nameش' 'Test Nameشش' ADDED 1 LOG []
+E2_CASE SINGLE_one_touch RAW 'Test Nameش' 'Test Nameشش' ADDED 1 LOG ['8  5986  5986 I KB      : click dt=16417']
 E2_CASE SINGLE_dbltap_gap0 RAW 'Test Nameشش' 'Test Nameشششش' ADDED 2 LOG []
 E2_CASE SINGLE_dbltap_gap0.15 RAW 'Test Nameشششش' 'Test Nameشششششش' ADDED 2 LOG []
 E2_CASE SINGLE_dbltap_gap0.3 RAW 'Test Nameشششششش' 'Test Nameشششششششش' ADDED 2 LOG []
 E2_CASE SINGLE_dbltap_gap0.6 RAW 'Test Nameشششششششش' 'Test Nameشششششششششش' ADDED 2 LOG []
-E2_CASE SINGLE_hold_900ms RAW 'Test Nameشششششششششش' 'Test Nameششششششششششش' ADDED 1 LOG ['8  5642  5642 I KB      : click dt=79283']
+E2_CASE SINGLE_hold_900ms RAW 'Test Nameشششششششششش' 'Test Nameششششششششششش' ADDED 1 LOG []
 E2_DBL_PREF_SET True
 E2_CASE DOUBLEMODE_one_touch RAW 'Test Name' 'Test Nameش' ADDED 1 LOG []
 E2_CASE DOUBLEMODE_dbltap_gap0.15 RAW 'Test Nameش' 'Test Nameشش' ADDED 1 LOG []
@@ -219,10 +219,10 @@ H_ORDER_MARKS [('فتحة', 511), ('ضمة', 511), ('كسرة', 511), ('شدة',
 H_SIZE_HAMZA_KEY (35, 34, 600, 634)
 H_SIZE_MARK_KEY (35, 34, 511, 545)
 H_SIZE_LETTER_KEY (24, 34, 423, 457)
-H_SPACE_KEY (185, 572, 'مسافة') H_DEL_KEY (29, 484, 'مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب')
-H_FIELD_POS (160, 208)
+H_SPACE_KEY (297, 263, 'التشكيل شغال، صف الحركات ظاهر فوق زرار المسافة. اضغط مرتين للتحويل') H_DEL_KEY (29, 484, 'مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب')
+H_FIELD_POS (160, 211)
 H_WM Physical size: 320x640 Physical density: 160
-H_TYPE HAMZA ألف بهمزة فوق GOT 'أأ' OK True
+H_TYPE HAMZA ألف بهمزة فوق GOT 'ameأ' OK True
 H_TYPE HAMZA ألف بهمزة تحت GOT 'إ' OK True
 H_TYPE HAMZA ألف مد GOT 'آ' OK True
 H_TYPE HAMZA همزة على السطر GOT 'ء' OK True
@@ -239,128 +239,128 @@ H_TYPE MARK تنوين فتح GOT 'ً' OK True
 H_TYPE MARK تنوين ضم GOT 'ٌ' OK True
 H_TYPE MARK تنوين كسر GOT 'ٍ' OK True
 H_LETTER_PLUS_SHADDA 'شّ'
-H_AFTER_SPACE 'شّ '
+H_AFTER_SPACE 'شّ'
 H_AFTER_CLEAR 'الاسم'
 H_PREFS_END <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="arabic" value="true" />     <boolean name="tapdbl" value="false" />     <int name="sound" value="13" />     <string nam
 I_Y 336 423 555 600
 I_PUNCT_TOP True
 I_HAMZA_BOTTOM True
 H_TYPE PUNCT فاصلة GOT '،' OK True
-I_READBACK_KEY (115, 263, 'اقرا اللي مكتوب، بيقرا آخر حاجة كتبتها')
-I_READBACK_LOG ['12-14 13:42:54.156  5642  5642 I KB      : readback len=1 text=ش']
+I_READBACK_KEY (102, 263, 'اقرا اللي مكتوب، بيقرا آخر حاجة كتبتها')
+I_READBACK_LOG ['12-14 14:41:31.000  5986  5986 I KB      : readback len=1 text=ش']
 TSH_BEFORE True
-TSH_BTN (160, 269, 'التشكيل. الحالي: شغال، صف الحركات ظاهر فوق زرار المسافة. اضغط للتحويل بين شغال ومقفول')
-TSH_BTN_AFTER (160, 269, 'التشكيل. الحالي: مقفول، صف الحركات مش ظاهر. اضغط للتحويل بين شغال ومقفول')
-TSH_OFF False
+TSH_KEY (297, 263, 'التشكيل شغال، صف الحركات ظاهر فوق زرار المسافة. اضغط مرتين للتحويل')
+TSH_KEY_AFTER (297, 263, 'التشكيل شغال، صف الحركات ظاهر فوق زرار المسافة. اضغط مرتين للتحويل')
+TSH_OFF True
 TSH_ON_AGAIN True
-I_SNIPPETS_KEY (70, 263, 'بياناتي، الاسم ورقم الموبايل والإيميل')
+I_SNIPPETS_KEY (63, 263, 'بياناتي، الاسم ورقم الموبايل والإيميل')
 I_SNIPPETS_PHONE (160, 424, 'إدخال رقم الموبايل، 01000000000') I_SNIPPETS_MAIL (160, 482, 'إدخال الإيميل، test@example.com')
 I_PHONE_NODE (160, 424, 'إدخال رقم الموبايل، 01000000000')
-I_SNIPPET_INSERT_PHONE 'Test Name010000000000100000000001000000000'
-I_SNIPPET_LOG ['12-14 13:44:38.802  5642  5642 I KB      : insertText len=11 ic=true', '12-14 13:44:42.154  5642  5642 I KB      : insertText len=11 ic=true', '12-14 13:44:42.311  5642  5642 I KB      : insertText len=11 ic=true']
-I_SNIPPET_INSERT_MAIL 'Test Name010000000000100000000001000000000test@example.comtest@example.comtest@example.com'
-PW_VOICE_KEY (160, 263, 'إدخال بالصوت، اضغط وتتكلم')
-PW_VOICE_LOG ['12-14 13:45:48.389  5642  5642 I KB      : voice: press->start 1600ms', '12-14 13:45:48.389  5642  5642 I KB      : voice: startListening', '12-14 13:45:48.424  5642  5642 I KB      : voice: ready', '12-14 13:45:48.980  5642  5642 I KB      : voice: speech']
+I_SNIPPET_INSERT_PHONE 'ش010000000000100000000001000000000'
+I_SNIPPET_LOG ['12-14 14:42:04.468  5986  5986 I KB      : insertText len=11 ic=true', '12-14 14:42:07.779  5986  5986 I KB      : insertText len=11 ic=true', '12-14 14:42:07.943  5986  5986 I KB      : insertText len=11 ic=true']
+I_SNIPPET_INSERT_MAIL 'ش010000000000100000000001000000000test@example.comtest@example.comtest@example.com'
+PW_VOICE_KEY (141, 263, 'إدخال بالصوت، اضغط وتتكلم')
+PW_VOICE_LOG ['12-14 14:43:10.872  5986  5986 I KB      : voice: press->start 1601ms', '12-14 14:43:10.872  5986  5986 I KB      : voice: startListening', '12-14 14:43:10.910  5986  5986 I KB      : voice: ready', '12-14 14:43:12.216  5986  5986 I KB      : voice: speech']
 PW_REFUSED False STARTED True
 G0_INSTALL_26 Performing Streamed Install
 Success
-G0_VC_BEFORE ['versionCode=18 minSdk=26 targetSdk=34']
-G0_UPD_BTN (160, 610, 'تحديث، يدور على نسخة أحدث من لوحة المفاتيح وينزلها ويثبتها')
-G0_POLL 0 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 1 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 2 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 3 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 4 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 5 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 6 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 7 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 8 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 9 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 10 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 11 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 12 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 13 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 14 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 15 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 16 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 17 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 18 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 19 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 20 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 21 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 22 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
-G0_POLL 23 ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18'] None
+G0_VC_BEFORE ['versionCode=19 minSdk=26 targetSdk=34']
+G0_UPD_BTN (160, 602, 'تحديث، يدور على نسخة أحدث من لوحة المفاتيح وينزلها ويثبتها')
+G0_POLL 0 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 1 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 2 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 3 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 4 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 5 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 6 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 7 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 8 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 9 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 10 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 11 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 12 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 13 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 14 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 15 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 16 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 17 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 18 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 19 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 20 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 21 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 22 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
+G0_POLL 23 ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19'] None
 G0_TAPPED_INSTALLER False
-G0_VC_AFTER ['versionCode=18 minSdk=26 targetSdk=34']
-G0_UPDATE_LOG ['12-14 13:46:36.569 20250 20250 I KB      : update remote=17 mine=18']
+G0_VC_AFTER ['versionCode=19 minSdk=26 targetSdk=34']
+G0_UPDATE_LOG ['12-14 14:43:47.878 19374 19374 I KB      : update remote=18 mine=19']
 UPD_INSTALL_A Performing Streamed Install
 Success
-UPD_VC_BEFORE ['versionCode=18 minSdk=26 targetSdk=34']
+UPD_VC_BEFORE ['versionCode=19 minSdk=26 targetSdk=34']
 UPD_PREFS_BEFORE <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="arabic" value="true
 UPD_BTN (160, 610, 'تحديث، يدور على نسخة أحدث من لوحة المفاتيح وينزلها ويثبتها')
-UPD_POLL 0 ['12-14 13:50:22.277 22292 22292 I KB      : update download id=14 url=https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.18.apk', '12-14 13:50:24.282 22292 22292 I KB      : update status=8'] (257, 395, 'Update')
-UPD_INSTALLER_TEXT ['1:50\u202fPM', 'Android System notification: ', 'Wifi signal full.', 'Phone signal full.', 'Battery charging, 100 percent.', 'لوحة مفاتيح عفيفي ٢', 'Do you want to update this app?', 'Cancel', 'Update']
+UPD_POLL 0 ['12-14 14:47:35.033 21323 21323 I KB      : update download id=14 url=https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.18.apk', '12-14 14:47:37.039 21323 21323 I KB      : update status=8'] (257, 395, 'Update')
+UPD_INSTALLER_TEXT ['2:47\u202fPM', 'Android System notification: ', 'Wifi signal full.', 'Phone signal full.', 'Battery charging, 100 percent.', 'لوحة مفاتيح عفيفي ٢', 'Do you want to update this app?', 'Cancel', 'Update']
 UPD_TAPPED_INSTALLER True
 UPD_VC_AFTER ['versionCode=20 minSdk=26 targetSdk=34']
 UPD_PREFS_AFTER <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="arabic" value="true
-UPD_LOG_ALL ['12-14 13:50:22.162 22292 22292 I KB      : update remote=20 mine=18', '12-14 13:50:22.277 22292 22292 I KB      : update download id=14 url=https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.18.apk', '12-14 13:50:24.282 22292 22292 I KB      : update status=8']
+UPD_LOG_ALL ['12-14 14:47:34.906 21323 21323 I KB      : update remote=20 mine=19', '12-14 14:47:35.033 21323 21323 I KB      : update download id=14 url=https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.18.apk', '12-14 14:47:37.039 21323 21323 I KB      : update status=8']
 DONE
 + adb logcat -d
 + grep -iE 'AndroidRuntime|FATAL|KB:'
 + grep -v AccessibilityNodeInfoDumper
 + tail -60
-12-14 13:49:45.866 22489 22489 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:49:45.869 22489 22489 I AndroidRuntime: Using default boot image
-12-14 13:49:45.869 22489 22489 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:49:45.946 22489 22489 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:49:47.054 22489 22489 D AndroidRuntime: Shutting down VM
-12-14 13:49:49.666 22537 22537 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:49:49.673 22537 22537 I AndroidRuntime: Using default boot image
-12-14 13:49:49.673 22537 22537 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:49:49.749 22537 22537 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:49:50.849 22537 22537 D AndroidRuntime: Shutting down VM
-12-14 13:49:53.316 22587 22587 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:49:53.319 22587 22587 I AndroidRuntime: Using default boot image
-12-14 13:49:53.319 22587 22587 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:49:53.387 22587 22587 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:49:54.491 22587 22587 D AndroidRuntime: Shutting down VM
-12-14 13:49:56.998 22635 22635 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:49:57.001 22635 22635 I AndroidRuntime: Using default boot image
-12-14 13:49:57.001 22635 22635 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:49:57.073 22635 22635 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:49:58.168 22635 22635 D AndroidRuntime: Shutting down VM
-12-14 13:50:00.683 22683 22683 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:00.686 22683 22683 I AndroidRuntime: Using default boot image
-12-14 13:50:00.686 22683 22683 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:00.768 22683 22683 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:01.882 22683 22683 D AndroidRuntime: Shutting down VM
-12-14 13:50:04.415 22736 22736 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:04.418 22736 22736 I AndroidRuntime: Using default boot image
-12-14 13:50:04.418 22736 22736 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:04.489 22736 22736 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:05.593 22736 22736 D AndroidRuntime: Shutting down VM
-12-14 13:50:08.108 22787 22787 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:08.111 22787 22787 I AndroidRuntime: Using default boot image
-12-14 13:50:08.111 22787 22787 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:08.195 22787 22787 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:09.291 22787 22787 D AndroidRuntime: Shutting down VM
-12-14 13:50:11.799 22839 22839 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:11.802 22839 22839 I AndroidRuntime: Using default boot image
-12-14 13:50:11.802 22839 22839 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:11.872 22839 22839 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:12.964 22839 22839 D AndroidRuntime: Shutting down VM
-12-14 13:50:15.469 22891 22891 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:15.473 22891 22891 I AndroidRuntime: Using default boot image
-12-14 13:50:15.473 22891 22891 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:15.549 22891 22891 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:16.668 22891 22891 D AndroidRuntime: Shutting down VM
-12-14 13:50:19.155 22941 22941 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:19.158 22941 22941 I AndroidRuntime: Using default boot image
-12-14 13:50:19.158 22941 22941 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:19.233 22941 22941 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:20.329 22941 22941 D AndroidRuntime: Shutting down VM
-12-14 13:50:31.279 23085 23085 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-14 13:50:31.282 23085 23085 I AndroidRuntime: Using default boot image
-12-14 13:50:31.282 23085 23085 I AndroidRuntime: Leaving lock profiling enabled
-12-14 13:50:31.365 23085 23085 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-14 13:50:32.421 23085 23085 D AndroidRuntime: Shutting down VM
+12-14 14:46:58.657 21499 21499 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:46:58.661 21499 21499 I AndroidRuntime: Using default boot image
+12-14 14:46:58.661 21499 21499 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:46:58.752 21499 21499 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:46:59.864 21499 21499 D AndroidRuntime: Shutting down VM
+12-14 14:47:02.397 21547 21547 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:02.400 21547 21547 I AndroidRuntime: Using default boot image
+12-14 14:47:02.400 21547 21547 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:02.492 21547 21547 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:03.574 21547 21547 D AndroidRuntime: Shutting down VM
+12-14 14:47:06.074 21595 21595 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:06.077 21595 21595 I AndroidRuntime: Using default boot image
+12-14 14:47:06.077 21595 21595 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:06.174 21595 21595 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:07.266 21595 21595 D AndroidRuntime: Shutting down VM
+12-14 14:47:09.777 21645 21645 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:09.781 21645 21645 I AndroidRuntime: Using default boot image
+12-14 14:47:09.781 21645 21645 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:09.873 21645 21645 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:10.973 21645 21645 D AndroidRuntime: Shutting down VM
+12-14 14:47:13.474 21696 21696 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:13.478 21696 21696 I AndroidRuntime: Using default boot image
+12-14 14:47:13.478 21696 21696 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:13.571 21696 21696 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:14.664 21696 21696 D AndroidRuntime: Shutting down VM
+12-14 14:47:17.206 21748 21748 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:17.210 21748 21748 I AndroidRuntime: Using default boot image
+12-14 14:47:17.210 21748 21748 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:17.305 21748 21748 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:18.396 21748 21748 D AndroidRuntime: Shutting down VM
+12-14 14:47:20.893 21796 21796 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:20.897 21796 21796 I AndroidRuntime: Using default boot image
+12-14 14:47:20.897 21796 21796 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:20.989 21796 21796 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:22.076 21796 21796 D AndroidRuntime: Shutting down VM
+12-14 14:47:24.620 21845 21845 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:24.623 21845 21845 I AndroidRuntime: Using default boot image
+12-14 14:47:24.623 21845 21845 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:24.716 21845 21845 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:25.812 21845 21845 D AndroidRuntime: Shutting down VM
+12-14 14:47:28.325 21894 21894 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:28.329 21894 21894 I AndroidRuntime: Using default boot image
+12-14 14:47:28.329 21894 21894 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:28.426 21894 21894 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:29.535 21894 21894 D AndroidRuntime: Shutting down VM
+12-14 14:47:32.048 21944 21944 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:32.052 21944 21944 I AndroidRuntime: Using default boot image
+12-14 14:47:32.052 21944 21944 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:32.147 21944 21944 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:33.235 21944 21944 D AndroidRuntime: Shutting down VM
+12-14 14:47:44.208 22090 22090 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 14:47:44.212 22090 22090 I AndroidRuntime: Using default boot image
+12-14 14:47:44.212 22090 22090 I AndroidRuntime: Leaving lock profiling enabled
+12-14 14:47:44.306 22090 22090 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 14:47:45.356 22090 22090 D AndroidRuntime: Shutting down VM
