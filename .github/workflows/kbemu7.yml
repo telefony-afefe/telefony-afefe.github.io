@@ -1,4 +1,4 @@
-name: build-keyboard-218
+name: build-keyboard-219
 on:
   push:
     paths:
@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard2'
                   minSdk 26
                   targetSdk 34
-                  versionCode 20
-                  versionName '2.18'
+                  versionCode 21
+                  versionName '2.19'
               }
               signingConfigs {
                   release {
@@ -474,7 +474,7 @@ jobs:
                   prefs = new Prefs(this);
                   prefListener = new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
                       public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) {
-                          if (("flip".equals(key) || "tapdbl".equals(key) || "tashkeel".equals(key)) && body != null) { Log.i("KB", "pref changed " + key + " -> rebuild"); rebuild(); }
+                          if (("flip".equals(key) || "tapdbl".equals(key) || "tashkeel".equals(key)) && body != null) { Log.i("KB", "pref changed " + key + " -> rebuild"); if ("tashkeel".equals(key)) warmTashkeel(); rebuild(); }
                       }
                   };
                   prefs.listen(prefListener);
@@ -569,14 +569,72 @@ jobs:
               }
 
               void warmTashkeel() {
-                  if (!prefs.tashkeel()) return;
+                  if (tashTried) return;
                   new Thread(new Runnable() { public void run() { tashkeelCore(); } }).start();
               }
 
               String tashkeelText(String s) {
-                  TashkeelCore c = tashkeelCore();
-                  if (c == null) return s;
+                  TashkeelCore c = tashCore;
+                  if (c == null) {
+                      Log.i("KB", "tashkeel: not loaded yet, plain text");
+                      warmTashkeel();
+                      return s;
+                  }
                   try { return c.apply(s); } catch (Throwable e) { Log.i("KB", "tashkeel: apply failed " + e); return s; }
+              }
+
+              void startVoiceWatchdog() {
+                  cancelVoiceWatchdog();
+                  voiceWatchdog = new Runnable() { public void run() {
+                      if (!listening) return;
+                      Log.i("KB", "voice: watchdog fired, resetting");
+                      listening = false;
+                      try { if (rec != null) rec.cancel(); } catch (Exception e) { }
+                      noteVoiceError(9001);
+                      announce("الصوت واقف، مش سامع حاجة. اضغط تكلم تاني");
+                  }};
+                  new Handler(Looper.getMainLooper()).postDelayed(voiceWatchdog, 14000);
+              }
+
+              void cancelVoiceWatchdog() {
+                  if (voiceWatchdog != null) {
+                      try { new Handler(Looper.getMainLooper()).removeCallbacks(voiceWatchdog); } catch (Exception e) { }
+                      voiceWatchdog = null;
+                  }
+              }
+
+              String voiceErrName(int e) {
+                  if (e == 1) return "محتاج إنترنت";
+                  if (e == 2) return "مشكلة في الميكروفون";
+                  if (e == 3) return "مشكلة في خدمة الكلام";
+                  if (e == 4) return "مشكلة في التطبيق";
+                  if (e == 5) return "مسمعتش حاجة";
+                  if (e == 6) return "الكلام مش واضح";
+                  if (e == 7) return "الخدمة مشغولة";
+                  if (e == 8) return "إذن الميكروفون ناقص";
+                  if (e == 9) return "طلبات كتير";
+                  if (e == 10) return "انقطع الاتصال بخدمة الكلام";
+                  if (e == 11) return "اللغة مش مدعومة";
+                  if (e == 12) return "اللغة مش متاحة";
+                  if (e == 13) return "مش قادر أتأكد من دعم اللغة";
+                  if (e == 9001) return "التسجيل علق ومفيش رد";
+                  if (e == 9002) return "مقدرتش أبدأ التسجيل";
+                  if (e == 9003) return "مفيش خدمة كلام";
+                  return "خطأ غير معروف";
+              }
+
+              void noteVoiceError(int e) {
+                  try { getSharedPreferences("kb", Context.MODE_PRIVATE).edit().putString("voiceerr", e + " " + voiceErrName(e)).apply(); } catch (Throwable x) { }
+              }
+
+              String googleAppInfo() {
+                  try {
+                      android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo("com.google.android.googlequicksearchbox", 0);
+                      boolean en = getPackageManager().getApplicationInfo("com.google.android.googlequicksearchbox", 0).enabled;
+                      return pi.versionName + (en ? " enabled" : " disabled");
+                  } catch (Throwable e) {
+                      return "missing";
+                  }
               }
 
               void feedback(View v) {
@@ -718,6 +776,8 @@ jobs:
                   long voiceT0 = 0;
                   Intent voiceIntent;
                   int voiceRetry = 0;
+              long listenT0 = 0;
+              Runnable voiceWatchdog = null;
               boolean pwField = false;
               boolean onDev = false;
               boolean noOnDevice = false;
@@ -727,15 +787,27 @@ jobs:
                       announce("الكلام مقفول في خانة كلمة السر. اكتبها بالحروف");
                       return;
                   }
-                  if (voicePending || listening) { Log.i("KB", "voice: ignored duplicate start"); return; }
+                  if (voicePending) { Log.i("KB", "voice: ignored duplicate start pending"); return; }
+                  if (listening) {
+                      long age = android.os.SystemClock.uptimeMillis() - listenT0;
+                      if (age < 6000) { Log.i("KB", "voice: ignored duplicate start age=" + age); return; }
+                      Log.i("KB", "voice: stuck listening " + age + "ms, resetting");
+                      cancelVoiceWatchdog();
+                      try { if (rec != null) rec.cancel(); } catch (Exception e) { }
+                      try { if (rec != null) rec.destroy(); } catch (Exception e) { }
+                      rec = null;
+                      listening = false;
+                      announce("الصوت كان واقف. بجرب تاني");
+                  }
                   if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                       Log.i("KB", "voice: no mic permission");
                       announce("لازم تسمح بالميكروفون الأول. افتح إعدادات لوحة المفاتيح واضغط السماح بالميكروفون");
                       return;
                   }
                   if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                      Log.i("KB", "voice: no recognizer available");
-                      announce("مفيش خدمة تحويل الكلام لنص على الموبايل");
+                      Log.i("KB", "voice: no recognizer available google=" + googleAppInfo());
+                      noteVoiceError(9003);
+                      announce("مفيش خدمة تحويل الكلام على الموبايل. لازم تطبيق جوجل يكون متثبت ومش متوقف، وبعدها جرب تاني");
                       return;
                   }
                   if (rec == null) {
@@ -750,6 +822,7 @@ jobs:
                           public void onEvent(int t, Bundle b) { }
                           public void onResults(Bundle b) {
                               listening = false;
+                              cancelVoiceWatchdog();
                               ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                               String t = (r != null && r.size() > 0) ? r.get(0) : null;
                               Log.i("KB", "voice: results=" + t);
@@ -766,7 +839,9 @@ jobs:
                           }
                           public void onError(int e) {
                                               listening = false;
-                                              Log.i("KB", "voice: error=" + e);
+                                              cancelVoiceWatchdog();
+                                              noteVoiceError(e);
+                                              Log.i("KB", "voice: error=" + e + " " + voiceErrName(e));
                                               if ((e == SpeechRecognizer.ERROR_AUDIO || e == SpeechRecognizer.ERROR_CLIENT || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) && voiceRetry < 1 && voiceIntent != null) {
                                                   voiceRetry++;
                                                   Log.i("KB", "voice: retry after error " + e);
@@ -776,21 +851,31 @@ jobs:
                                                   }}, 1600);
                                                   return;
                                               }
-                              if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) announce("مسمعتش كلام واضح");
+                              if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) announce(arabic ? "مسمعتش كلام عربي واضح. اتكلم تاني، ولو ما اشتغلش افتح الإعدادات واضغط اختبار الميكروفون" : "مسمعتش كلام واضح. اتكلم تاني");
                               else if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) announce("محتاج إنترنت للكلام");
                               else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) announce("محتاج إذن الميكروفون");
-                              else announce("حصلت مشكلة في الصوت رقم " + e);
+                              else if (e == SpeechRecognizer.ERROR_CLIENT || e == SpeechRecognizer.ERROR_SERVER || e == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                                  try { if (rec != null) rec.destroy(); } catch (Exception x) { }
+                                  rec = null;
+                                  announce("خدمة الكلام وقعت. جرب تاني، ولو ما اشتغلتش افتح الإعدادات واضغط تشخيص الصوت");
+                              }
+                              else announce("مشكلة في الصوت: " + voiceErrName(e));
                           }
                       });
                   }
                   Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, arabic ? "ar-EG" : "en-US");
+                  String langTag = arabic ? "ar-EG" : "en-US";
+                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag);
+                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, langTag);
+                  i.putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", new String[]{langTag});
+                  i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
                   i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
                   i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                  Log.i("KB", "voice: lang=" + langTag);
                   final Intent fi = i;
                   long wait;
-                          if (prefs.voiceSpeak()) announce("اتكلم دلوقتي");
+                          if (prefs.voiceSpeak()) announce(arabic ? "اتكلم دلوقتي بالعربي" : "اتكلم دلوقتي بالإنجليزي");
                           else sounds.playCue();
                           wait = touchExploration() ? 1600 : (prefs.voiceSpeak() ? 250 : 120);
                           voiceRetry = 0;
@@ -800,8 +885,17 @@ jobs:
                   new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
                       voicePending = false;
                       Log.i("KB", "voice: press->start " + (android.os.SystemClock.uptimeMillis() - voiceT0) + "ms");
-                      try { rec.startListening(fi); } catch (Exception e) { Log.i("KB", "voice: start failed " + e); announce("مش قادر أبدأ التسجيل"); return; }
+                      try { rec.startListening(fi); } catch (Exception e) {
+                          Log.i("KB", "voice: start failed " + e);
+                          try { if (rec != null) rec.destroy(); } catch (Exception x) { }
+                          rec = null;
+                          noteVoiceError(9002);
+                          announce("مش قادر أبدأ التسجيل. جرب تاني");
+                          return;
+                      }
                       listening = true;
+                      listenT0 = android.os.SystemClock.uptimeMillis();
+                      startVoiceWatchdog();
                       Log.i("KB", "voice: startListening");
                   }}, wait);
               }
@@ -1512,6 +1606,72 @@ jobs:
                       }}, 1600);
                   }
 
+                  void micTest() {
+                      say("بختبر الميكروفون. اتكلم بصوت عادي لمدة أربع ثواني");
+                      new Thread(new Runnable() { public void run() {
+                          String res;
+                          int peak = 0;
+                          try {
+                              int rate = 16000;
+                              int min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+                              if (min < 4096) min = 4096;
+                              android.media.AudioRecord ar = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, min);
+                              if (ar.getState() != android.media.AudioRecord.STATE_INITIALIZED) {
+                                  res = "مش قادر أفتح الميكروفون. اتأكد إن إذن الميكروفون مسموح";
+                              } else {
+                                  short[] buf = new short[min / 2];
+                                  ar.startRecording();
+                                  long end = android.os.SystemClock.uptimeMillis() + 4000;
+                                  while (android.os.SystemClock.uptimeMillis() < end) {
+                                      int n = ar.read(buf, 0, buf.length);
+                                      if (n > 0) for (int k = 0; k < n; k++) { int v = Math.abs(buf[k]); if (v > peak) peak = v; }
+                                  }
+                                  ar.stop();
+                                  ar.release();
+                                  if (peak > 1500) res = "الميكروفون شغال، سمع صوت واضح";
+                                  else if (peak > 150) res = "الميكروفون سامع صوت خفيف. قرب من الموبايل واتكلم أعلى";
+                                  else res = "الميكروفون مش سامع أي صوت. غالبا ده عيب في الميكروفون نفسه";
+                              }
+                          } catch (Throwable e) {
+                              res = "مش قادر أستخدم الميكروفون. اتأكد إن الإذن مسموح";
+                          }
+                          Log.i("KB", "mictest peak=" + peak + " result=" + res);
+                          final String r2 = res;
+                          runOnUiThread(new Runnable() { public void run() { if (status != null) { status.setText(r2); status.announceForAccessibility(r2); } } });
+                      }}).start();
+                  }
+
+                  String voiceDiag() {
+                      StringBuilder b = new StringBuilder();
+                      boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                      b.append("الميكروفون ").append(mic ? "مسموح" : "مش مسموح").append(". ");
+                      boolean recOk = false;
+                      try { recOk = android.speech.SpeechRecognizer.isRecognitionAvailable(this); } catch (Throwable e) { }
+                      String recPkg = "";
+                      try {
+                          java.util.List<android.content.pm.ResolveInfo> ri = getPackageManager().queryIntentServices(new Intent(android.speech.RecognitionService.SERVICE_INTERFACE), 0);
+                          if (ri != null && ri.size() > 0 && ri.get(0).serviceInfo != null) recPkg = ri.get(0).serviceInfo.packageName;
+                      } catch (Throwable e) { }
+                      b.append("خدمة الكلام ").append(recOk ? "موجودة" : "مش موجودة");
+                      if (recPkg.length() > 0) b.append(" ").append(recPkg);
+                      b.append(". تطبيق جوجل ").append(googleState()).append(". ");
+                      String le = "";
+                      try { le = getSharedPreferences("kb", Context.MODE_PRIVATE).getString("voiceerr", ""); } catch (Throwable e) { }
+                      b.append(le.length() > 0 ? ("آخر خطأ في الصوت: " + le) : "مفيش خطأ صوت متسجل");
+                      Log.i("KB", "voicediag " + b.toString());
+                      return b.toString();
+                  }
+
+                  String googleState() {
+                      try {
+                          android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo("com.google.android.googlequicksearchbox", 0);
+                          boolean en = getPackageManager().getApplicationInfo("com.google.android.googlequicksearchbox", 0).enabled;
+                          return (en ? "متثبت وشغال، إصدار " : "متثبت ومتوقف، إصدار ") + pi.versionName;
+                      } catch (Throwable e) {
+                          return "مش متثبت";
+                      }
+                  }
+
                   String errName(int e) {
                       if (e == 0) return "الإنترنت بطيء";
                       if (e == 1) return "محتاج إنترنت";
@@ -1841,6 +2001,14 @@ jobs:
                           }
                           requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
                       }
+                  }));
+                  col.addView(btn("تشخيص الصوت: اقولك حالة الميكروفون وخدمة الكلام",
+                          "تشخيص الصوت، بيقول حالة الميكروفون وخدمة الكلام وتطبيق جوجل وآخر خطأ", new View.OnClickListener() {
+                      public void onClick(View v) { say(voiceDiag()); }
+                  }));
+                  col.addView(btn("اختبار الميكروفون: يقولك لو الميكروفون سامعك",
+                          "اختبار الميكروفون، بيسجل أربع ثواني ويقولك لو الميكروفون سامع صوت", new View.OnClickListener() {
+                      public void onClick(View v) { micTest(); }
                   }));
 
                   boolean imgs = imagesOk();
@@ -2592,7 +2760,7 @@ jobs:
             (gradle assembleDebug --no-daemon > build-a.log 2>&1; echo EXIT=$? >> build-a.log) || true
             tail -3 build-a.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testA.apk
-            sed -i "s/versionCode 20/versionCode 21/; s/versionName '2.18'/versionName '2.19'/" app/build.gradle
+            sed -i "s/versionCode 21/versionCode 22/; s/versionName '2.19'/versionName '2.20'/" app/build.gradle
             (gradle assembleDebug --no-daemon > build-b.log 2>&1; echo EXIT=$? >> build-b.log) || true
             tail -3 build-b.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testB.apk
@@ -2635,24 +2803,24 @@ jobs:
           EOF_P
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
-            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.18.apk
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.19.apk
             BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.18.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.18.apk; ls -l keyboard/keyboard-2.18.apk; sha256sum keyboard/keyboard-2.18.apk) > keyboard/build-info-2.18.txt 2>&1 || true
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.19.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.19.apk; ls -l keyboard/keyboard-2.19.apk; sha256sum keyboard/keyboard-2.19.apk) > keyboard/build-info-2.19.txt 2>&1 || true
           fi
-          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.18.txt | head -1 | cut -d"'" -f2)
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.19.txt | head -1 | cut -d"'" -f2)
                     sed -i -E "s#href=\"keyboard[^\"]*[.]apk\"#href=\"keyboard-$VN.apk\"#" keyboard/index.html
                     grep -o 'href="keyboard[^"]*"' keyboard/index.html
                     if [ -f /tmp/testA.apk ] && [ -f /tmp/testB.apk ]; then
             mkdir -p keyboard/updtest
             cp /tmp/testA.apk keyboard/updtest/keyboard-testA.apk
-            cp /tmp/testB.apk keyboard/updtest/keyboard-2.19.apk
-            echo "21 2.19" > keyboard/updtest/version.txt
+            cp /tmp/testB.apk keyboard/updtest/keyboard-2.20.apk
+            echo "22 2.20" > keyboard/updtest/version.txt
           fi
           git add keyboard
           git commit -m "Publish keyboard apk and build log" || echo nothing
           git pull --rebase
           git push
-          test -f keyboard/keyboard-2.18.apk
+          test -f keyboard/keyboard-2.19.apk
   emulator:
     needs: build
     runs-on: ubuntu-latest
@@ -2829,7 +2997,17 @@ jobs:
           sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
           r = open_settings()
           print('SET_VERSION_LINE', find(r, 'إصدار التطبيق'), flush=True)
-          print('SET_VERSION_TEXTS', [t for d, t, c, x1, y1, x2, y2 in nodes(r) if t and ('إصدار' in t or '2.18' in t)], flush=True)
+          print('SET_VERSION_TEXTS', [t for d, t, c, x1, y1, x2, y2 in nodes(r) if t and ('إصدار' in t or '2.19' in t)], flush=True)
+          _vd = find(r, 'تشخيص الصوت')
+          print('VOICE_DIAG_BTN', _vd, flush=True)
+          sh('logcat', '-c')
+          if _vd: tapxy(_vd, 2.5)
+          print('VOICE_DIAG_LOG', [l.strip() for l in sh('logcat', '-d').split('\n') if 'voicediag' in l][-2:], flush=True)
+          _mt = find(r, 'اختبار الميكروفون')
+          print('MIC_TEST_BTN', _mt, flush=True)
+          sh('logcat', '-c')
+          if _mt: tapxy(_mt, 8.0)
+          print('MIC_TEST_LOG', [l.strip() for l in sh('logcat', '-d').split('\n') if 'mictest' in l][-2:], flush=True)
           names = ['بدون صوت', 'قطرة ماء', 'نقرة خشب', 'نقرة ناعمة', 'نقرة ميكانيكية', 'نغمة هادية', 'صوت النظام']
           present = []
           for n in names:
@@ -3215,7 +3393,7 @@ jobs:
           # ---------- PART G0: the real update path, 2.6 -> 2.7 through the live feed ----------
           def vcode0():
               return [l.strip() for l in sh('shell', 'dumpsys', 'package', 'eg.afefe.keyboard2').split('\n') if 'versionCode' in l][:1]
-          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.18.apk').strip(), flush=True)
+          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.19.apk').strip(), flush=True)
           sh('shell', 'appops', 'set', 'eg.afefe.keyboard2', 'REQUEST_INSTALL_PACKAGES', 'allow')
           print('G0_VC_BEFORE', vcode0(), flush=True)
           sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard2/.SettingsActivity')
@@ -3284,7 +3462,7 @@ jobs:
           set -x
           adb wait-for-device
           adb shell settings put secure show_ime_with_hard_keyboard 1
-          adb install -r keyboard/keyboard-2.18.apk
+          adb install -r keyboard/keyboard-2.19.apk
           adb shell pm list packages | grep eg.afefe.keyboard2
           adb shell pm grant eg.afefe.keyboard2 android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard2 android.permission.READ_MEDIA_IMAGES
@@ -3311,7 +3489,7 @@ jobs:
           adb shell ime set eg.afefe.keyboard2/.KeyboardService
           adb shell ime list -s
           sleep 8
-          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.18.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^20' && break; sleep 10; done
+          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.20.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^22' && break; sleep 10; done
           ls -l /tmp/chk.apk || true
           python3 emukb28.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|KB:" | grep -v AccessibilityNodeInfoDumper | tail -60
@@ -3348,8 +3526,8 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.18.txt | head -1 | tr -dc '0-9')
-          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.18.txt | head -1 | cut -d"'" -f2)
+          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.19.txt | head -1 | tr -dc '0-9')
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.19.txt | head -1 | cut -d"'" -f2)
           echo "feed version: [$VC] [$VN]"
           if [ -z "$VC" ] || [ -z "$VN" ]; then echo "no version parsed, feed left alone"; exit 0; fi
           printf '%s %s\n' "$VC" "$VN" > keyboard/version.txt
