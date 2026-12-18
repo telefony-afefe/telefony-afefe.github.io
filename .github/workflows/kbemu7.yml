@@ -39,6 +39,7 @@ jobs:
               defaultConfig {
                   applicationId 'eg.afefe.keyboard2'
                   minSdk 26
+                  ndk { abiFilters 'arm64-v8a', 'x86_64' }
                   targetSdk 34
                   versionCode 22
                   versionName '2.20'
@@ -1663,6 +1664,34 @@ jobs:
                       }}, 1600);
                   }
 
+                  void runTransTest(final String ar) {
+                      Log.i("KB", "TRANSTEST in=" + ar);
+                      try {
+                          com.google.mlkit.nl.translate.TranslatorOptions opts = new com.google.mlkit.nl.translate.TranslatorOptions.Builder()
+                                  .setSourceLanguage(com.google.mlkit.nl.translate.TranslateLanguage.ARABIC)
+                                  .setTargetLanguage(com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH)
+                                  .build();
+                          final com.google.mlkit.nl.translate.Translator tr = com.google.mlkit.nl.translate.Translation.getClient(opts);
+                          tr.downloadModelIfNeeded()
+                                  .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<Void>() {
+                                      public void onSuccess(Void v) {
+                                          tr.translate(ar)
+                                                  .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<String>() {
+                                                      public void onSuccess(String en) { Log.i("KB", "TRANSTEST ok out=" + en); }
+                                                  })
+                                                  .addOnFailureListener(new com.google.android.gms.tasks.OnFailureListener() {
+                                                      public void onFailure(Exception e) { Log.i("KB", "TRANSTEST translate failed " + e); }
+                                                  });
+                                      }
+                                  })
+                                  .addOnFailureListener(new com.google.android.gms.tasks.OnFailureListener() {
+                                      public void onFailure(Exception e) { Log.i("KB", "TRANSTEST download failed " + e); }
+                                  });
+                      } catch (Throwable e) {
+                          Log.i("KB", "TRANSTEST unavailable " + e);
+                      }
+                  }
+
                   void micTest() {
                       say("بختبر الميكروفون. اتكلم بصوت عادي لمدة أربع ثواني");
                       new Thread(new Runnable() { public void run() {
@@ -1870,6 +1899,7 @@ jobs:
                   sounds = new Sounds(this);
                   build();
                   if (getIntent() != null && getIntent().hasExtra("tashtest")) runTashTest(getIntent().getStringExtra("tashtest"));
+                  if (getIntent() != null && getIntent().hasExtra("transtest")) runTransTest(getIntent().getStringExtra("transtest"));
               }
 
               void runTashTest(final String s) {
@@ -3218,6 +3248,10 @@ jobs:
           v = find(r, 'إدخال بالصوت')
           print('VOICE_KEY', v, flush=True)
           print('TRANS_KEY', find(r, 'اكتب بالإنجليزي'), flush=True)
+          sh('logcat', '-c')
+          sh('shell', 'am', 'start', '-n', 'eg.afefe.keyboard2/.SettingsActivity', '--es', 'transtest', '"مساء الخير، انا عايز اروح البيت"')
+          time.sleep(35)
+          print('TRANSTEST_LOG', [l.strip() for l in sh('logcat', '-d').split('\n') if 'TRANSTEST' in l][-3:], flush=True)
           print('VOICE_KEY_NODES', [(d, t, c) for d, t, c, x1, y1, x2, y2 in nodes(r) if 'صوت' in d or 'تكلم' in d], flush=True)
           sh('logcat', '-c')
           fired = False
