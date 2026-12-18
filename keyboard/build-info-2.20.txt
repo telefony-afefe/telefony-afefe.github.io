@@ -1,0 +1,16 @@
+package: name='eg.afefe.keyboard2' versionCode='22' versionName='2.20' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.RECORD_AUDIO'
+uses-permission: name='android.permission.READ_MEDIA_IMAGES'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='eg.afefe.keyboard2.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'لوحة مفاتيح عفيفي ٢'
+V2 Signer: certificate DN: CN=Afefe Apps, O=Afefe, C=EG
+V2 Signer: certificate SHA-256 digest: 87a4612d36637f226e0e15d0f81e5b9c8ed0c82b95495d49bdab8674a9941fe9
+V2 Signer: certificate SHA-1 digest: 9d01af6290504879f63caafa8efad79429149cfe
+V2 Signer: certificate MD5 digest: f29bdfc4468065b1ef9be7838f7d0e24
+-rw-r--r-- 1 runner runner 66079188 Dec 18 17:44 keyboard/keyboard-2.20.apk
+ea6e6affb00c38f416b8e472cff83526c9bc5c8b8f6405fca21bacf6e017c24d  keyboard/keyboard-2.20.apk
