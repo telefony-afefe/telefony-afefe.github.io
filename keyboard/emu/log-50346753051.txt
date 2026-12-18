@@ -1,0 +1,160 @@
++ adb wait-for-device
++ adb shell settings put secure show_ime_with_hard_keyboard 1
++ adb install -r keyboard/keyboard-2.19.apk
+Performing Streamed Install
+Success
++ adb shell pm list packages
++ grep eg.afefe.keyboard2
+package:eg.afefe.keyboard2
++ adb shell pm grant eg.afefe.keyboard2 android.permission.RECORD_AUDIO
++ adb shell pm grant eg.afefe.keyboard2 android.permission.READ_MEDIA_IMAGES
++ cat
++ adb push /tmp/kbprefs.xml /data/local/tmp/kbprefs.xml
+/tmp/kbprefs.xml: 1 file pushed, 0 skipped. 1.8 MB/s (224 bytes in 0.000s)
++ adb shell run-as eg.afefe.keyboard2 mkdir -p shared_prefs
++ adb shell run-as eg.afefe.keyboard2 cp /data/local/tmp/kbprefs.xml shared_prefs/kb.xml
++ adb shell am force-stop eg.afefe.keyboard2
++ adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
++ adb shell mkdir -p /sdcard/Pictures/Screenshots
++ adb shell screencap -p /sdcard/Pictures/Screenshots/Screenshot_test.png
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshots/Screenshot_test.png
+Broadcasting: Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x400000 }
+Broadcast completed: result=0
++ adb shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Pictures/Screenshots/Screenshot_test.png
+Result: Bundle[{android.intent.extra.STREAM=null}]
+++ seq 1 20
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ adb shell ime list -s
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
++ adb shell ime enable eg.afefe.keyboard2/.KeyboardService
+Input method eg.afefe.keyboard2/.KeyboardService: now enabled for user #0
++ adb shell ime set eg.afefe.keyboard2/.KeyboardService
+Input method eg.afefe.keyboard2/.KeyboardService selected for user #0
++ adb shell ime list -s
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+eg.afefe.keyboard2/.KeyboardService
++ sleep 8
+++ seq 1 24
++ for i in $(seq 1 24)
++ curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.20.apk -o /tmp/chk.apk
++ curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt
++ grep -q '^22'
++ break
++ ls -l /tmp/chk.apk
+-rw-r--r-- 1 runner runner 1533540 Dec 18 17:17 /tmp/chk.apk
++ python3 emukb28.py
+DBG_TYPING [(0, '5:18\u202fPM'), (0, 'Android System notification:'), (1, 'Phone signal full.'), (4, '3G'), (0, 'Battery charging, 100 percen'), (245, 'التشكيل شغال، صف الحركات ظاه'), (245, 'الإعدادات'), (245, 'الحافظة، آخر حاجات نسختها'), (245, 'المفضلة والكلمات الأكتر استخ'), (245, 'إدخال بالصوت، اضغط وتتكلم'), (245, 'اقرا اللي مكتوب، بيقرا آخر ح'), (245, 'بياناتي، الاسم ورقم الموبايل'), (245, 'تغيير اللغة إلى الإنجليزية، '), (293, '1'), (293, '2'), (293, '3'), (293, '4'), (293, '5'), (293, '6'), (293, '7'), (293, '8'), (293, '9'), (293, '0'), (336, 'فاصلة'), (336, 'علامة استفهام'), (336, 'علامة تعجب'), (336, 'نقطة'), (336, 'نقطتان'), (336, 'فاصلة منقوطة'), (336, 'قوس مفتوح'), (336, 'قوس مغلق'), (379, 'ضاد'), (379, 'صاد'), (379, 'ثاء'), (379, 'قاف'), (379, 'فاء'), (379, 'غين'), (379, 'عين'), (379, 'هاء'), (379, 'خاء')]
+MODE_READY True
+TOPBAR_ALL [(8, 0, '5:18\u202fPM'), (40, 0, 'Android System notification: '), (238, 1, 'Phone signal full.'), (238, 4, '3G'), (284, 0, 'Battery charging, 100 percent.'), (280, 245, 'التشكيل شغال، صف الحركات ظاهر فوق زرار المسافة. اضغط مرتين للتحويل'), (241, 245, 'الإعدادات'), (202, 245, 'الحافظة، آخر حاجات نسختها'), (163, 245, 'المفضلة والكلمات الأكتر استخدام'), (124, 245, 'إدخال بالصوت، اضغط وتتكلم'), (85, 245, 'اقرا اللي مكتوب، بيقرا آخر حاجة كتبتها'), (45, 245, 'بياناتي، الاسم ورقم الموبايل والإيميل'), (5, 245, 'تغيير اللغة إلى الإنجليزية، اضغط للتحويل'), (16, 183, 'خانة الاسم')]
+TOPBAR_KEYS [(5, '1'), (36, '2'), (67, '3'), (98, '4'), (129, '5'), (160, '6'), (191, '7'), (223, '8'), (255, '9'), (287, '0')]
+TOPBAR_L2R []
+LAT_UP_TO_COMMIT_MS ['12-18 17:18:03.781  5700  5700 I KB      : keylat up->commit=8ms', '12-18 17:18:07.012  5700  5700 I KB      : keylat up->commit=5ms', '12-18 17:18:10.285  5700  5700 I KB      : keylat up->commit=8ms', '12-18 17:18:13.495  5700  5700 I KB      : keylat up->commit=5ms', '12-18 17:18:16.713  5700  5700 I KB      : keylat up->commit=7ms']
+AFTER_5_TAPS 'Test Nameششششش'
+DELETE_KEY (29, 484, 'مسح، ضغطة تمسح حرف، وضغطة مطولة تمسح كل اللي مكتوب')
+AFTER_ONE_TAP 'Test Nameشششش'
+AFTER_LONG_PRESS 'الاسم'
+CLEAR_LOG ['12-18 17:18:28.547  5700  5700 I KB      : clearAll removed=13']
+REFILL 'ششش'
+AFTER_LONG_PRESS2 'الاسم'
+SET_VERSION_LINE None
+SET_VERSION_TEXTS ['لوحة مفاتيح عفيفي إصدار 2.19']
+VOICE_DIAG_BTN None
+VOICE_DIAG_LOG []
+MIC_TEST_BTN None
+MIC_TEST_LOG []
+SOUNDS_HEADING False
+SOUNDS_HEADING_AFTER_SCROLL True
+SOUNDS_PRESENT ['بدون صوت']
+AFTER_PICK_WOOD (160, 601, 'نقرة خشب، مختار')
+AFTER_PICK_OFF (160, 449, 'بدون صوت، مختار')
+AFTER_PICK_DROP (160, 525, 'قطرة ماء، مختار')
+OLD_ANNOUNCED_DROP True
+NEWSOUND_PICK فقاعة SELECTED_ANNOUNCED True
+NEWSOUND_PICK تيك إلكتروني SELECTED_ANNOUNCED True
+NEWSOUND_PICK جرس صغير SELECTED_ANNOUNCED True
+NEWSOUND_PICK نقرة زجاج SELECTED_ANNOUNCED True
+NEWSOUND_PICK طبلة خفيفة SELECTED_ANNOUNCED True
+NEWSOUND_PICK صفارة قصيرة SELECTED_ANNOUNCED True
+NEWSOUND_PICK نقرة قلم SELECTED_ANNOUNCED True
+NEWSOUND_PLAYLOG []
