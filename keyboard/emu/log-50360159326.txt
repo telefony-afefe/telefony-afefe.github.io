@@ -1,0 +1,409 @@
++ adb wait-for-device
++ adb shell settings put secure show_ime_with_hard_keyboard 1
++ adb install -r keyboard/keyboard-2.20.apk
+Performing Streamed Install
+Success
++ adb shell pm list packages
++ grep eg.afefe.keyboard2
+package:eg.afefe.keyboard2
++ adb shell pm grant eg.afefe.keyboard2 android.permission.RECORD_AUDIO
++ adb shell pm grant eg.afefe.keyboard2 android.permission.READ_MEDIA_IMAGES
++ cat
++ adb push /tmp/kbprefs.xml /data/local/tmp/kbprefs.xml
+/tmp/kbprefs.xml: 1 file pushed, 0 skipped. 2.0 MB/s (224 bytes in 0.000s)
++ adb shell run-as eg.afefe.keyboard2 mkdir -p shared_prefs
++ adb shell run-as eg.afefe.keyboard2 cp /data/local/tmp/kbprefs.xml shared_prefs/kb.xml
++ adb shell am force-stop eg.afefe.keyboard2
++ adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS
++ adb shell mkdir -p /sdcard/Pictures/Screenshots
++ adb shell screencap -p /sdcard/Pictures/Screenshots/Screenshot_test.png
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshots/Screenshot_test.png
+Broadcasting: Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x400000 }
+Broadcast completed: result=0
++ adb shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Pictures/Screenshots/Screenshot_test.png
+Result: Bundle[{android.intent.extra.STREAM=null}]
+++ seq 1 20
++ for i in $(seq 1 20)
++ grep -q eg.afefe.keyboard2
++ adb shell ime list -s
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ grep -q eg.afefe.keyboard2
++ adb shell ime list -s
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ for i in $(seq 1 20)
++ adb shell ime list -s
++ grep -q eg.afefe.keyboard2
++ sleep 3
++ adb shell ime list -s
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
++ adb shell ime enable eg.afefe.keyboard2/.KeyboardService
+Input method eg.afefe.keyboard2/.KeyboardService: now enabled for user #0
++ adb shell ime set eg.afefe.keyboard2/.KeyboardService
+Input method eg.afefe.keyboard2/.KeyboardService selected for user #0
++ adb shell ime list -s
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+eg.afefe.keyboard2/.KeyboardService
++ sleep 8
+++ seq 1 24
++ for i in $(seq 1 24)
++ curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.21.apk -o /tmp/chk.apk
++ curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt
++ grep -q '^23'
++ break
++ ls -l /tmp/chk.apk
+-rw-r--r-- 1 runner runner 38046010 Dec 18 18:30 /tmp/chk.apk
++ python3 emukb28.py
+DBG_TYPING [(0, '6:31\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone signal full.'), (0, 'Battery charging, 100 percen'), (258, "Pixel Launcher isn't respond"), (319, 'Close app'), (367, 'Wait')]
+MODE_READY False
+TOPBAR_ALL [(8, 0, '6:31\u202fPM'), (40, 0, 'Android System notification: '), (248, 4, 'Wifi signal full.'), (263, 1, 'Phone signal full.'), (284, 0, 'Battery charging, 100 percent.')]
+TOPBAR_KEYS []
+TOPBAR_L2R []
+LAT_UP_TO_COMMIT_MS []
+AFTER_5_TAPS None
+DELETE_KEY None
+AFTER_ONE_TAP None
+AFTER_LONG_PRESS None
+CLEAR_LOG []
+REFILL None
+AFTER_LONG_PRESS2 None
+SET_VERSION_LINE None
+SET_VERSION_TEXTS []
+VOICE_DIAG_BTN None
+VOICE_DIAG_LOG []
+MIC_TEST_BTN None
+MIC_TEST_LOG []
+SOUNDS_HEADING False
+SOUNDS_HEADING_AFTER_SCROLL False
+SOUNDS_PRESENT []
+AFTER_PICK_WOOD None
+AFTER_PICK_OFF None
+AFTER_PICK_DROP None
+OLD_ANNOUNCED_DROP False
+NEWSOUND_PICK فقاعة SELECTED_ANNOUNCED False
+NEWSOUND_PICK تيك إلكتروني SELECTED_ANNOUNCED False
+NEWSOUND_PICK جرس صغير SELECTED_ANNOUNCED False
+NEWSOUND_PICK نقرة زجاج SELECTED_ANNOUNCED False
+NEWSOUND_PICK طبلة خفيفة SELECTED_ANNOUNCED False
+NEWSOUND_PICK صفارة قصيرة SELECTED_ANNOUNCED False
+NEWSOUND_PICK نقرة قلم SELECTED_ANNOUNCED False
+NEWSOUND_PLAYLOG []
+UPDATE_BTN None
+INSTALL_PERM_BTN None
+UPDATE_LOG []
+UPDATE_SAY []
+INSTALL_ALLOWED No operations.
+Default mode: default
+MIRROR_ON_ROW2 []
+DBG_SETTINGS_TOP [(0, '7:03\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone signal full.'), (0, 'Battery charging, 100 percen'), (258, "Pixel Launcher isn't respond"), (319, 'Close app'), (367, 'Wait')]
+MIRROR_SCROLLS 39
+MIRROR_BTN None
+MIRROR_LABEL_OFF None
+MIRROR_OFF_ROW2 []
+REVERSED True SAME True
+MIRROR_LABEL_ON None
+MIRROR_ON2_ROW2 []
+BACK_TO_ON True
+LANG_KEY None
+ENG_ORDER_DEFAULT {} RTL/other
+ENG_ORDER_FLIPPED {} RTL/other
+ENG_ORDER_RESTORED {} RTL/other
+PREF_REBUILD_LOG []
+SHOT_ITEM None
+SHOT_LOG []
+SHOT_TEXT_AFTER None
+TALKBACK_PKG ['package:com.google.android.marvin.talkbackoverlay', 'package:com.google.android.marvin.talkback']
+TB_DIALOG None
+A11Y_MARVIN ['Enabled services:{{com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService}}', '[eg.afefe.keyboard2][com.google.android.googlequicksearchbox][com.google.android.apps.nexuslauncher][com.google.android.apps.nexuslauncher][com.google.android.as][com.google.android.apps.nexuslauncher][com.google.android.youtube][com.google.android.googlequicksearchbox][com.google.android.inputmethod.latin][com.android.systemui][com.google.android.contacts][com.google.android.marvin.talkback][com.google.android.apps.nexuslauncher]}]']
+A11Y_BOUND ['Bound services:{Service[label=TalkBack, feedbackType[FEEDBACK_SPOKEN, FEEDBACK_HAPTIC, FEEDBACK_AUDIBLE], capabilities=251, eventTypes=TYPES_ALL_MASK, notificationTimeout=0, requestA11yBtn=false]}', 'A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=7373, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), focused=false, active=false, pictureInPicture=false, transitionTime=2851723, hasParent=false, isAnchored=false, hasChildren=false]]', 'WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@61f0906, region=SkRegion((0,0,320,24)), bounds=Rect(0, 0 - 320, 24), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]', "A11yWindow[AccessibilityWindowInfo[title=Pixel Launcher isn't responding, displayId=0, id=7375, taskId=-1, type=TYPE_SYSTEM, layer=0, region=SkRegion((0,224,320,439)), bounds=Rect(0, 224 - 320, 439), focused=true, active=true, pictureInPicture=false, transitionTime=2851723, hasParent=false, isAnchored=false, hasChildren=false]]", "WindowInfo[WindowInfo[title=Pixel Launcher isn't responding, displayId=0, taskId=-1, type=2003, layer=1, token=android.view.ViewRootImpl$W@5f8cdab, region=SkRegion((0,224,320,439)), bounds=Rect(0, 224 - 320, 439), parent=null, focused=true, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, -0.0][0.0, 1.0, 224.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]"]
+TOUCH_EXPL 1
+A11Y_ENABLED 1
+VOICE_KEY None
+TRANS_KEY None
+TRANSTEST_LOG []
+VOICE_KEY_NODES []
+TB_ATTEMPT 0 []
+TB_ATTEMPT 1 []
+TB_ATTEMPT 2 []
+VOICE_LINES []
+AUDIOFOCUS []
+SPEECH_LOG []
+ANNOUNCE_SEEN []
+TB_FIELD_TEXT None
+TB_IME_SHOWN 0
+TB_TYPING_BEFORE None AFTER None
+PREFS <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <string name="snip_mail">test@example.com</string>     <boolean name="flip" value="false" /> </map> 
+KB_NONKEY_CLICKABLE [('android.widget.FrameLayout', ''), ('android.widget.FrameLayout', ''), ('android.widget.LinearLayout', ''), ('android.widget.Button', ''), ('android.widget.Button', '')]
+E2_START_TEXT None
+E2_CASE SINGLE_one_touch RAW None None ADDED 0 LOG []
+E2_CASE SINGLE_dbltap_gap0 RAW None None ADDED 0 LOG []
+E2_CASE SINGLE_dbltap_gap0.15 RAW None None ADDED 0 LOG []
+E2_CASE SINGLE_dbltap_gap0.3 RAW None None ADDED 0 LOG []
+E2_CASE SINGLE_dbltap_gap0.6 RAW None None ADDED 0 LOG []
+E2_CASE SINGLE_hold_900ms RAW None None ADDED 0 LOG []
+E2_DBL_PREF_SET True
+E2_CASE DOUBLEMODE_one_touch RAW None None ADDED 0 LOG []
+E2_CASE DOUBLEMODE_dbltap_gap0.15 RAW None None ADDED 0 LOG []
+E2_CASE DOUBLEMODE_dbltap_gap0.3 RAW None None ADDED 0 LOG []
+H_ORDER_HAMZA []
+H_ORDER_MARKS []
+H_SIZE_HAMZA_KEY None
+H_SIZE_MARK_KEY None
+H_SIZE_LETTER_KEY None
+H_SPACE_KEY None H_DEL_KEY None
+H_FIELD_POS None
+H_WM Physical size: 320x640 Physical density: 160
+H_TYPE HAMZA ألف بهمزة فوق KEY_MISSING
+H_TYPE HAMZA ألف بهمزة تحت KEY_MISSING
+H_TYPE HAMZA ألف مد KEY_MISSING
+H_TYPE HAMZA همزة على السطر KEY_MISSING
+H_TYPE HAMZA همزة على ياء KEY_MISSING
+H_TYPE HAMZA همزة على واو KEY_MISSING
+H_TYPE HAMZA ألف مقصورة KEY_MISSING
+H_TYPE HAMZA تاء مربوطة KEY_MISSING
+H_TYPE MARK فتحة KEY_MISSING
+H_TYPE MARK ضمة KEY_MISSING
+H_TYPE MARK كسرة KEY_MISSING
+H_TYPE MARK شدة KEY_MISSING
+H_TYPE MARK سكون KEY_MISSING
+H_TYPE MARK تنوين فتح KEY_MISSING
+H_TYPE MARK تنوين ضم KEY_MISSING
+H_TYPE MARK تنوين كسر KEY_MISSING
+H_LETTER_PLUS_SHADDA None
+H_AFTER_SPACE None
+H_AFTER_CLEAR None
+H_PREFS_END <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="tapdbl" value="false" />     <string name="snip_mail">test@example.com</string>     <boolean name="flip" value="false" 
+I_Y None None None None
+I_PUNCT_TOP False
+I_HAMZA_BOTTOM False
+H_TYPE PUNCT فاصلة KEY_MISSING
+I_READBACK_KEY None
+I_READBACK_LOG []
+TSH_BEFORE_ROW False
+TSH_KEY None
+TSH_AFTER_ROW False
+TSH_TOGGLED False
+TSH_KEY_STILL_THERE None
+TSH_PREF <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="tapdbl" value="false" />     <string name="snip_mail">test@example.com</string>     <boolean name="flip" value="false" 
+TSH_BACK_ROW False
+TASH_ON ازيك يا صاحبي، عامل ايه؟
+TASH_LOG []
+TASH_ON ممكن تبعتلي الرابط تاني من فضلك؟
+TASH_LOG []
+TASH_ON خلاص، هكلمك بعد ما اخلص.
+TASH_LOG []
+TASH_OFF ازيك يا صاحبي، عامل ايه؟
+TASH_LOG []
+TASH_OFF ممكن تبعتلي الرابط تاني من فضلك؟
+TASH_LOG []
+TASH_OFF خلاص، هكلمك بعد ما اخلص.
+TASH_LOG []
+I_SNIPPETS_KEY None
+I_SNIPPETS_PHONE None I_SNIPPETS_MAIL None
+I_PHONE_NODE None
+I_SNIPPET_INSERT_PHONE None
+I_SNIPPET_LOG []
+I_SNIPPET_INSERT_MAIL None
+PW_VOICE_KEY None
+PW_DESCS [(0, '7:30\u202fPM'), (0, 'Android System notification:'), (4, 'Wifi signal full.'), (1, 'Phone three bars.'), (0, 'Battery charging, 100 percen'), (258, "Pixel Launcher isn't respond"), (319, 'Close app'), (367, 'Wait')]
+PW_VOICE_LOG []
+PW_REFUSED False STARTED False
+G0_INSTALL_26 Performing Streamed Install
+Success
+G0_VC_BEFORE ['versionCode=22 minSdk=26 targetSdk=34']
+G0_UPD_BTN None
+G0_POLL 0 [] None
+G0_POLL 1 [] None
+G0_POLL 2 [] None
+G0_POLL 3 [] None
+G0_POLL 4 [] None
+G0_POLL 5 [] None
+G0_POLL 6 [] None
+G0_POLL 7 [] None
+G0_POLL 8 [] None
+G0_POLL 9 [] None
+G0_POLL 10 [] None
+G0_POLL 11 [] None
+G0_POLL 12 [] None
+G0_POLL 13 [] None
+G0_POLL 14 [] None
+G0_POLL 15 [] None
+G0_POLL 16 [] None
+G0_POLL 17 [] None
+G0_POLL 18 [] None
+G0_POLL 19 [] None
+G0_POLL 20 [] None
+G0_POLL 21 [] None
+G0_POLL 22 [] None
+G0_POLL 23 [] None
+G0_TAPPED_INSTALLER False
+G0_VC_AFTER ['versionCode=22 minSdk=26 targetSdk=34']
+G0_UPDATE_LOG []
+UPD_INSTALL_A Performing Streamed Install
+Success
+UPD_VC_BEFORE ['versionCode=22 minSdk=26 targetSdk=34']
+UPD_PREFS_BEFORE <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="tapdbl" value="fals
+UPD_BTN None
+UPD_POLL 0 [] None
+UPD_POLL 1 [] None
+UPD_POLL 2 [] None
+UPD_POLL 3 [] None
+UPD_POLL 4 [] None
+UPD_POLL 5 [] None
+UPD_POLL 6 [] None
+UPD_POLL 7 [] None
+UPD_POLL 8 [] None
+UPD_POLL 9 [] None
+UPD_POLL 10 [] None
+UPD_POLL 11 [] None
+UPD_POLL 12 [] None
+UPD_POLL 13 [] None
+UPD_POLL 14 [] None
+UPD_POLL 15 [] None
+UPD_POLL 16 [] None
+UPD_POLL 17 [] None
+UPD_POLL 18 [] None
+UPD_POLL 19 [] None
+UPD_POLL 20 [] None
+UPD_POLL 21 [] None
+UPD_POLL 22 [] None
+UPD_POLL 23 [] None
+UPD_TAPPED_INSTALLER False
+UPD_VC_AFTER ['versionCode=22 minSdk=26 targetSdk=34']
+UPD_PREFS_AFTER <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="snip_name">Test Name</string>     <string name="snip_phone">01000000000</string>     <boolean name="tapdbl" value="fals
+UPD_LOG_ALL []
+DONE
++ adb logcat -d
++ grep -iE 'AndroidRuntime|FATAL|KB:'
++ grep -v AccessibilityNodeInfoDumper
++ tail -60
+12-18 19:40:29.038 10672 10672 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:40:29.042 10672 10672 I AndroidRuntime: Using default boot image
+12-18 19:40:29.042 10672 10672 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:40:29.125 10672 10672 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:40:30.164 10672 10672 D AndroidRuntime: Shutting down VM
+12-18 19:40:36.234 10728 10728 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:40:36.237 10728 10728 I AndroidRuntime: Using default boot image
+12-18 19:40:36.237 10728 10728 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:40:36.309 10728 10728 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:40:37.350 10728 10728 D AndroidRuntime: Shutting down VM
+12-18 19:40:43.304 10783 10783 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:40:43.307 10783 10783 I AndroidRuntime: Using default boot image
+12-18 19:40:43.307 10783 10783 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:40:43.380 10783 10783 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:40:44.425 10783 10783 D AndroidRuntime: Shutting down VM
+12-18 19:40:50.377 10836 10836 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:40:50.380 10836 10836 I AndroidRuntime: Using default boot image
+12-18 19:40:50.380 10836 10836 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:40:50.456 10836 10836 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:40:51.496 10836 10836 D AndroidRuntime: Shutting down VM
+12-18 19:40:57.443 10891 10891 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:40:57.448 10891 10891 I AndroidRuntime: Using default boot image
+12-18 19:40:57.448 10891 10891 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:40:57.523 10891 10891 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:40:58.555 10891 10891 D AndroidRuntime: Shutting down VM
+12-18 19:41:04.542 10946 10946 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:04.545 10946 10946 I AndroidRuntime: Using default boot image
+12-18 19:41:04.545 10946 10946 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:04.624 10946 10946 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:05.667 10946 10946 D AndroidRuntime: Shutting down VM
+12-18 19:41:11.656 11002 11002 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:11.659 11002 11002 I AndroidRuntime: Using default boot image
+12-18 19:41:11.659 11002 11002 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:11.738 11002 11002 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:12.805 11002 11002 D AndroidRuntime: Shutting down VM
+12-18 19:41:18.843 11057 11057 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:18.846 11057 11057 I AndroidRuntime: Using default boot image
+12-18 19:41:18.846 11057 11057 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:18.925 11057 11057 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:19.963 11057 11057 D AndroidRuntime: Shutting down VM
+12-18 19:41:25.950 11111 11111 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:25.953 11111 11111 I AndroidRuntime: Using default boot image
+12-18 19:41:25.953 11111 11111 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:26.031 11111 11111 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:27.072 11111 11111 D AndroidRuntime: Shutting down VM
+12-18 19:41:33.156 11166 11166 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:33.159 11166 11166 I AndroidRuntime: Using default boot image
+12-18 19:41:33.159 11166 11166 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:33.230 11166 11166 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:34.265 11166 11166 D AndroidRuntime: Shutting down VM
+12-18 19:41:40.242 11221 11221 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:40.245 11221 11221 I AndroidRuntime: Using default boot image
+12-18 19:41:40.245 11221 11221 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:40.317 11221 11221 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:41.353 11221 11221 D AndroidRuntime: Shutting down VM
+12-18 19:41:47.354 11278 11278 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 19:41:47.357 11278 11278 I AndroidRuntime: Using default boot image
+12-18 19:41:47.357 11278 11278 I AndroidRuntime: Leaving lock profiling enabled
+12-18 19:41:47.435 11278 11278 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-18 19:41:48.494 11278 11278 D AndroidRuntime: Shutting down VM
