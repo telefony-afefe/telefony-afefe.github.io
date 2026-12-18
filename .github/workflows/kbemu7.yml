@@ -1,4 +1,4 @@
-name: build-keyboard-219
+name: build-keyboard-220
 on:
   push:
     paths:
@@ -28,7 +28,7 @@ jobs:
           EOF_X
           cat > gradle.properties <<'EOF_X'
           org.gradle.jvmargs=-Xmx2g
-          android.useAndroidX=false
+          android.useAndroidX=true
           EOF_X
           mkdir -p app/src/main/java/eg/afefe/keyboard app/src/main/res/xml app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-xhdpi
           cat > app/build.gradle <<'EOF_X'
@@ -40,8 +40,8 @@ jobs:
                   applicationId 'eg.afefe.keyboard2'
                   minSdk 26
                   targetSdk 34
-                  versionCode 21
-                  versionName '2.19'
+                  versionCode 22
+                  versionName '2.20'
               }
               signingConfigs {
                   release {
@@ -63,6 +63,9 @@ jobs:
                   sourceCompatibility JavaVersion.VERSION_1_8
                   targetCompatibility JavaVersion.VERSION_1_8
               }
+          }
+          dependencies {
+              implementation 'com.google.mlkit:translate:17.0.2'
           }
           tasks.withType(JavaCompile) { options.encoding = 'UTF-8' }
           EOF_X
@@ -583,6 +586,46 @@ jobs:
                   try { return c.apply(s); } catch (Throwable e) { Log.i("KB", "tashkeel: apply failed " + e); return s; }
               }
 
+              void translateAndInsert(final String arabicText) {
+                  Log.i("KB", "translate: start len=" + arabicText.length());
+                  announce("بترجم للإنجليزي");
+                  try {
+                      com.google.mlkit.nl.translate.TranslatorOptions opts = new com.google.mlkit.nl.translate.TranslatorOptions.Builder()
+                              .setSourceLanguage(com.google.mlkit.nl.translate.TranslateLanguage.ARABIC)
+                              .setTargetLanguage(com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH)
+                              .build();
+                      final com.google.mlkit.nl.translate.Translator tr = com.google.mlkit.nl.translate.Translation.getClient(opts);
+                      tr.downloadModelIfNeeded()
+                              .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<Void>() {
+                                  public void onSuccess(Void v) {
+                                      tr.translate(arabicText)
+                                              .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<String>() {
+                                                  public void onSuccess(String en) {
+                                                      Log.i("KB", "translate: ok len=" + en.length() + " text=" + en);
+                                                      insertText(en + " ");
+                                                      announce("اتكتب بالإنجليزي: " + en);
+                                                  }
+                                              })
+                                              .addOnFailureListener(new com.google.android.gms.tasks.OnFailureListener() {
+                                                  public void onFailure(Exception e) {
+                                                      Log.i("KB", "translate: failed " + e);
+                                                      announce("مش قادر أترجم دلوقتي. جرب تاني");
+                                                  }
+                                              });
+                                  }
+                              })
+                              .addOnFailureListener(new com.google.android.gms.tasks.OnFailureListener() {
+                                  public void onFailure(Exception e) {
+                                      Log.i("KB", "translate: model download failed " + e);
+                                      announce("الترجمة مش متاحة على الموبايل. محتاجة تنزيل مرة واحدة من خدمات جوجل");
+                                  }
+                              });
+                  } catch (Throwable e) {
+                      Log.i("KB", "translate: unavailable " + e);
+                      announce("الترجمة مش متاحة على الموبايل");
+                  }
+              }
+
               void startVoiceWatchdog() {
                   cancelVoiceWatchdog();
                   voiceWatchdog = new Runnable() { public void run() {
@@ -781,7 +824,14 @@ jobs:
               boolean pwField = false;
               boolean onDev = false;
               boolean noOnDevice = false;
-              void startVoice() {
+              boolean voiceTranslate = false;
+
+              void startVoice() { startVoice(false); }
+
+              void startVoiceTranslate() { startVoice(true); }
+
+              void startVoice(boolean translate) {
+                  voiceTranslate = translate;
                   if (pwField) {
                       Log.i("KB", "voice: refused in password field");
                       announce("الكلام مقفول في خانة كلمة السر. اكتبها بالحروف");
@@ -828,6 +878,11 @@ jobs:
                               Log.i("KB", "voice: results=" + t);
                               if (t == null || t.trim().length() == 0) { announce("مسمعتش كلام"); return; }
                               String said = t.trim();
+                              if (voiceTranslate) {
+                                  voiceTranslate = false;
+                                  translateAndInsert(said);
+                                  return;
+                              }
                               String out = said;
                               if (arabic && prefs.tashkeel()) {
                                   long tq = android.os.SystemClock.uptimeMillis();
@@ -851,6 +906,7 @@ jobs:
                                                   }}, 1600);
                                                   return;
                                               }
+                              voiceTranslate = false;
                               if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) announce(arabic ? "مسمعتش كلام عربي واضح. اتكلم تاني، ولو ما اشتغلش افتح الإعدادات واضغط اختبار الميكروفون" : "مسمعتش كلام واضح. اتكلم تاني");
                               else if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) announce("محتاج إنترنت للكلام");
                               else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) announce("محتاج إذن الميكروفون");
@@ -1047,8 +1103,9 @@ jobs:
                   }).w(1.4f));
                   b.add(Key.act("😊", "الإيموجي", new Runnable() { public void run() { showEmoji(); } }));
                   b.add(Key.act(arabic ? "EN" : "ع", arabic ? "تغيير اللغة إلى الإنجليزية، اضغط للتحويل" : "تغيير اللغة إلى العربية، اضغط للتحويل", new Runnable() { public void run() { switchLang(); } }).w(1.6f));
-                  Key sp = new Key("مسافة", "مسافة", " ").w(3.2f);
+                  Key sp = new Key("مسافة", "مسافة", " ").w(2.6f);
                   b.add(sp);
+                  b.add(Key.act("تكلم", "إدخال بالصوت، اضغط وتتكلم", new Runnable() { public void run() { startVoice(); } }).w(1.3f));
                   Key dot = new Key(".", "نقطة", ".");
                   if (arabic) dot.alts(new String[]{"،", "؟", "!", "؛", ",", "?"}, new String[]{"فاصلة", "علامة استفهام", "تعجب", "فاصلة منقوطة", "فاصلة إنجليزية", "استفهام إنجليزي"});
                   else dot.alts(new String[]{",", "?", "!", ";", ":", "'", "\"", "-"}, new String[]{"فاصلة", "علامة استفهام", "تعجب", "فاصلة منقوطة", "نقطتين", "فاصلة عليا", "علامة تنصيص", "شرطة"});
@@ -1072,7 +1129,7 @@ jobs:
                       Key.act("الإعدادات", "الإعدادات", new Runnable() { public void run() { openSettings(); } }),
                       Key.act("الحافظة", "الحافظة، آخر حاجات نسختها", new Runnable() { public void run() { showClipboard(); } }),
                       Key.act("المفضلة", "المفضلة والكلمات الأكتر استخدام", new Runnable() { public void run() { showFavorites(); } }),
-                      Key.act("تكلم", "إدخال بالصوت، اضغط وتتكلم", new Runnable() { public void run() { startVoice(); } }),
+                      Key.act("ع/EN", "اكتب بالإنجليزي: اتكلم بالعربي والكتابة تطلع إنجليزي", new Runnable() { public void run() { startVoiceTranslate(); } }),
                                   Key.act("اقرا", "اقرا اللي مكتوب، بيقرا آخر حاجة كتبتها", new Runnable() { public void run() { readBack(); } }),
                                   Key.act("بياناتي", "بياناتي، الاسم ورقم الموبايل والإيميل", new Runnable() { public void run() { showSnippets(); } }),
                       Key.act(arabic ? "EN" : "عربي", arabic ? "تغيير اللغة إلى الإنجليزية، اضغط للتحويل" : "تغيير اللغة إلى العربية، اضغط للتحويل", new Runnable() { public void run() { switchLang(); } })
@@ -1655,11 +1712,21 @@ jobs:
                       b.append("خدمة الكلام ").append(recOk ? "موجودة" : "مش موجودة");
                       if (recPkg.length() > 0) b.append(" ").append(recPkg);
                       b.append(". تطبيق جوجل ").append(googleState()).append(". ");
+                      b.append("خدمات جوجل ").append(playState()).append(". ");
                       String le = "";
                       try { le = getSharedPreferences("kb", Context.MODE_PRIVATE).getString("voiceerr", ""); } catch (Throwable e) { }
                       b.append(le.length() > 0 ? ("آخر خطأ في الصوت: " + le) : "مفيش خطأ صوت متسجل");
                       Log.i("KB", "voicediag " + b.toString());
                       return b.toString();
+                  }
+
+                  String playState() {
+                      try {
+                          android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo("com.google.android.gms", 0);
+                          return "متثبتة، إصدار " + pi.versionName;
+                      } catch (Throwable e) {
+                          return "مش متثبتة";
+                      }
                   }
 
                   String googleState() {
@@ -2760,7 +2827,7 @@ jobs:
             (gradle assembleDebug --no-daemon > build-a.log 2>&1; echo EXIT=$? >> build-a.log) || true
             tail -3 build-a.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testA.apk
-            sed -i "s/versionCode 21/versionCode 22/; s/versionName '2.19'/versionName '2.20'/" app/build.gradle
+            sed -i "s/versionCode 22/versionCode 23/; s/versionName '2.20'/versionName '2.21'/" app/build.gradle
             (gradle assembleDebug --no-daemon > build-b.log 2>&1; echo EXIT=$? >> build-b.log) || true
             tail -3 build-b.log
             cp app/build/outputs/apk/debug/app-debug.apk /tmp/testB.apk
@@ -2803,24 +2870,24 @@ jobs:
           EOF_P
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             if [ ! -f keyboard/keyboard-2.2.apk ]; then cp keyboard/keyboard.apk keyboard/keyboard-2.2.apk; cp keyboard/build-info.txt keyboard/build-info-2.2.txt; fi
-            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.19.apk
+            cp app/build/outputs/apk/debug/app-debug.apk keyboard/keyboard-2.20.apk
             BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.19.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.19.apk; ls -l keyboard/keyboard-2.19.apk; sha256sum keyboard/keyboard-2.19.apk) > keyboard/build-info-2.19.txt 2>&1 || true
+            ($ANDROID_HOME/build-tools/$BT/aapt2 dump badging keyboard/keyboard-2.20.apk | grep -E "package:|uses-permission|sdkVersion|targetSdk|application-label:" ; $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs keyboard/keyboard-2.20.apk; ls -l keyboard/keyboard-2.20.apk; sha256sum keyboard/keyboard-2.20.apk) > keyboard/build-info-2.20.txt 2>&1 || true
           fi
-          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.19.txt | head -1 | cut -d"'" -f2)
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.20.txt | head -1 | cut -d"'" -f2)
                     sed -i -E "s#href=\"keyboard[^\"]*[.]apk\"#href=\"keyboard-$VN.apk\"#" keyboard/index.html
                     grep -o 'href="keyboard[^"]*"' keyboard/index.html
                     if [ -f /tmp/testA.apk ] && [ -f /tmp/testB.apk ]; then
             mkdir -p keyboard/updtest
             cp /tmp/testA.apk keyboard/updtest/keyboard-testA.apk
-            cp /tmp/testB.apk keyboard/updtest/keyboard-2.20.apk
-            echo "22 2.20" > keyboard/updtest/version.txt
+            cp /tmp/testB.apk keyboard/updtest/keyboard-2.21.apk
+            echo "23 2.21" > keyboard/updtest/version.txt
           fi
           git add keyboard
           git commit -m "Publish keyboard apk and build log" || echo nothing
           git pull --rebase
           git push
-          test -f keyboard/keyboard-2.19.apk
+          test -f keyboard/keyboard-2.20.apk
   emulator:
     needs: build
     runs-on: ubuntu-latest
@@ -2997,7 +3064,7 @@ jobs:
           sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
           r = open_settings()
           print('SET_VERSION_LINE', find(r, 'إصدار التطبيق'), flush=True)
-          print('SET_VERSION_TEXTS', [t for d, t, c, x1, y1, x2, y2 in nodes(r) if t and ('إصدار' in t or '2.19' in t)], flush=True)
+          print('SET_VERSION_TEXTS', [t for d, t, c, x1, y1, x2, y2 in nodes(r) if t and ('إصدار' in t or '2.20' in t)], flush=True)
           _vd = find(r, 'تشخيص الصوت')
           print('VOICE_DIAG_BTN', _vd, flush=True)
           sh('logcat', '-c')
@@ -3150,6 +3217,7 @@ jobs:
           r = dump()
           v = find(r, 'إدخال بالصوت')
           print('VOICE_KEY', v, flush=True)
+          print('TRANS_KEY', find(r, 'اكتب بالإنجليزي'), flush=True)
           print('VOICE_KEY_NODES', [(d, t, c) for d, t, c, x1, y1, x2, y2 in nodes(r) if 'صوت' in d or 'تكلم' in d], flush=True)
           sh('logcat', '-c')
           fired = False
@@ -3393,7 +3461,7 @@ jobs:
           # ---------- PART G0: the real update path, 2.6 -> 2.7 through the live feed ----------
           def vcode0():
               return [l.strip() for l in sh('shell', 'dumpsys', 'package', 'eg.afefe.keyboard2').split('\n') if 'versionCode' in l][:1]
-          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.19.apk').strip(), flush=True)
+          print('G0_INSTALL_26', sh('install', '-r', '-d', 'keyboard/keyboard-2.20.apk').strip(), flush=True)
           sh('shell', 'appops', 'set', 'eg.afefe.keyboard2', 'REQUEST_INSTALL_PACKAGES', 'allow')
           print('G0_VC_BEFORE', vcode0(), flush=True)
           sh('shell', 'am', 'start', '-f', '0x10008000', '-n', 'eg.afefe.keyboard2/.SettingsActivity')
@@ -3462,7 +3530,7 @@ jobs:
           set -x
           adb wait-for-device
           adb shell settings put secure show_ime_with_hard_keyboard 1
-          adb install -r keyboard/keyboard-2.19.apk
+          adb install -r keyboard/keyboard-2.20.apk
           adb shell pm list packages | grep eg.afefe.keyboard2
           adb shell pm grant eg.afefe.keyboard2 android.permission.RECORD_AUDIO
           adb shell pm grant eg.afefe.keyboard2 android.permission.READ_MEDIA_IMAGES
@@ -3489,7 +3557,7 @@ jobs:
           adb shell ime set eg.afefe.keyboard2/.KeyboardService
           adb shell ime list -s
           sleep 8
-          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.20.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^22' && break; sleep 10; done
+          for i in $(seq 1 24); do curl -sf https://telefony-afefe.github.io/keyboard/updtest/keyboard-2.21.apk -o /tmp/chk.apk && curl -sf https://telefony-afefe.github.io/keyboard/updtest/version.txt | grep -q '^23' && break; sleep 10; done
           ls -l /tmp/chk.apk || true
           python3 emukb28.py
           adb logcat -d | grep -iE "AndroidRuntime|FATAL|KB:" | grep -v AccessibilityNodeInfoDumper | tail -60
@@ -3526,8 +3594,8 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.19.txt | head -1 | tr -dc '0-9')
-          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.19.txt | head -1 | cut -d"'" -f2)
+          VC=$(grep -o "versionCode='[0-9]*'" keyboard/build-info-2.20.txt | head -1 | tr -dc '0-9')
+          VN=$(grep -o "versionName='[^']*'" keyboard/build-info-2.20.txt | head -1 | cut -d"'" -f2)
           echo "feed version: [$VC] [$VN]"
           if [ -z "$VC" ] || [ -z "$VN" ]; then echo "no version parsed, feed left alone"; exit 0; fi
           printf '%s %s\n' "$VC" "$VN" > keyboard/version.txt
